@@ -1,0 +1,15 @@
+## Interface: 16001, 16002, 16000, 11510, 11509, 11508, 11507, 11506, 11505, 20506, 20505
+## Title: PoisonCraft
+## Notes: One-click Rogue poison application and smart vendor restocking (EN/FR)
+## Author: Robin
+## Version: @project-version@
+## IconTexture: Interface\AddOns\PoisonCraft\Media\logo
+## SavedVariables: PoisonCraftDB
+## SavedVariablesPerCharacter: PoisonCraftCharDB
+
+Core.lua
+Locale.lua
+Data.lua
+Apply.lua
+Stock.lua
+UI.lua

@@ -1,0 +1,396 @@
+local _, PC = ...
+if not PC.isRogue then
+    return
+end
+
+local Data = {}
+PC.Data = Data
+
+-- Classic Era Poisons TradeSkill spell ID
+Data.POISONS_SPELL_ID = 2842
+
+-- Display order of the 5 Classic Era Rogue poison families
+Data.FamilyOrder = {
+    "instant",
+    "deadly",
+    "crippling",
+    "mindnumbing",
+    "wound",
+}
+
+-- Known Classic Era poison reagents (itemID -> metadata)
+Data.Reagents = {
+    [3371] = { itemID = 3371, icon = 134763 }, -- Empty Vial / Fiole vide
+    [3372] = { itemID = 3372, icon = 134766 }, -- Leaded Vial / Fiole plombée
+    [8925] = { itemID = 8925, icon = 134765 }, -- Crystal Vial / Fiole de cristal
+    [2928] = { itemID = 2928, icon = 133851 }, -- Dust of Decay / Poussière de décomposition
+    [8924] = { itemID = 8924, icon = 133852 }, -- Dust of Deterioration / Poussière de détérioration
+    [2930] = { itemID = 2930, icon = 134797 }, -- Essence of Pain / Essence de douleur
+    [8923] = { itemID = 8923, icon = 134795 }, -- Essence of Agony / Essence d'agonie
+    [5173] = { itemID = 5173, icon = 134194 }, -- Deathweed / Feuille de sauge
+}
+
+-- Extra Rogue poison-vendor signature items (ensure poison vendor detection on all servers)
+Data.VendorTriggerItems = {
+    [5140] = true, -- Flash Powder / Poudre aveuglante
+    [5530] = true, -- Blinding Powder / Poudre aveuglante (legacy)
+    [2931] = true, -- Maiden's Anguish
+    [5172] = true, -- Lethargy Root
+}
+
+-- Complete Classic Era Rogue poison families, sorted from max rank to min rank
+Data.Families = {
+    instant = {
+        key = "instant",
+        icon = 132273, -- Interface\Icons\Ability_Poisons
+        ranks = {
+            {
+                itemID = 8928, rank = 6, roman = "VI", reqLevel = 60, enchantID = 625, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 }, -- Crystal Vial
+                    { itemID = 8924, count = 4 }, -- Dust of Deterioration
+                },
+            },
+            {
+                itemID = 8927, rank = 5, roman = "V", reqLevel = 52, enchantID = 624, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 },
+                    { itemID = 8924, count = 3 },
+                },
+            },
+            {
+                itemID = 8926, rank = 4, roman = "IV", reqLevel = 44, enchantID = 623, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 },
+                    { itemID = 8924, count = 2 },
+                },
+            },
+            {
+                itemID = 6950, rank = 3, roman = "III", reqLevel = 36, enchantID = 325, numMade = 1,
+                reagents = {
+                    { itemID = 3372, count = 1 },
+                    { itemID = 8924, count = 1 },
+                },
+            },
+            {
+                itemID = 6949, rank = 2, roman = "II", reqLevel = 28, enchantID = 324, numMade = 1,
+                reagents = {
+                    { itemID = 3372, count = 1 },
+                    { itemID = 2928, count = 3 },
+                },
+            },
+            {
+                itemID = 6947, rank = 1, roman = "I", reqLevel = 20, enchantID = 323, numMade = 1,
+                reagents = {
+                    { itemID = 3371, count = 1 },
+                    { itemID = 2928, count = 1 },
+                },
+            },
+        },
+    },
+
+    deadly = {
+        key = "deadly",
+        icon = 132290, -- Interface\Icons\Ability_Rogue_DualWeild
+        ranks = {
+            {
+                itemID = 20844, rank = 5, roman = "V", reqLevel = 60, enchantID = 2630, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 }, -- Crystal Vial
+                    { itemID = 5173, count = 7 }, -- Deathweed
+                },
+            },
+            {
+                itemID = 8985, rank = 4, roman = "IV", reqLevel = 54, enchantID = 627, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 },
+                    { itemID = 5173, count = 5 },
+                },
+            },
+            {
+                itemID = 8984, rank = 3, roman = "III", reqLevel = 46, enchantID = 626, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 },
+                    { itemID = 5173, count = 3 },
+                },
+            },
+            {
+                itemID = 2893, rank = 2, roman = "II", reqLevel = 38, enchantID = 8, numMade = 1,
+                reagents = {
+                    { itemID = 3372, count = 1 },
+                    { itemID = 5173, count = 2 },
+                },
+            },
+            {
+                itemID = 2892, rank = 1, roman = "I", reqLevel = 30, enchantID = 7, numMade = 1,
+                reagents = {
+                    { itemID = 3372, count = 1 },
+                    { itemID = 5173, count = 1 },
+                },
+            },
+        },
+    },
+
+    crippling = {
+        key = "crippling",
+        icon = 132274, -- Interface\Icons\Ability_PoisonSting
+        ranks = {
+            {
+                itemID = 3776, rank = 2, roman = "II", reqLevel = 50, enchantID = 603, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 }, -- Crystal Vial
+                    { itemID = 8923, count = 3 }, -- Essence of Agony
+                },
+            },
+            {
+                itemID = 3775, rank = 1, roman = "I", reqLevel = 20, enchantID = 22, numMade = 1,
+                reagents = {
+                    { itemID = 3371, count = 1 },
+                    { itemID = 2930, count = 1 },
+                },
+            },
+        },
+    },
+
+    mindnumbing = {
+        key = "mindnumbing",
+        icon = 136066, -- Interface\Icons\Spell_Nature_NullifyDisease
+        ranks = {
+            {
+                itemID = 9186, rank = 3, roman = "III", reqLevel = 52, enchantID = 643, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 }, -- Crystal Vial
+                    { itemID = 8924, count = 2 }, -- Dust of Deterioration
+                    { itemID = 8923, count = 2 }, -- Essence of Agony
+                },
+            },
+            {
+                itemID = 6951, rank = 2, roman = "II", reqLevel = 38, enchantID = 23, numMade = 1,
+                reagents = {
+                    { itemID = 3372, count = 1 },
+                    { itemID = 2928, count = 4 },
+                    { itemID = 2930, count = 4 },
+                },
+            },
+            {
+                itemID = 5237, rank = 1, roman = "I", reqLevel = 24, enchantID = 35, numMade = 1,
+                reagents = {
+                    { itemID = 3371, count = 1 },
+                    { itemID = 2928, count = 1 },
+                    { itemID = 2930, count = 1 },
+                },
+            },
+        },
+    },
+
+    wound = {
+        key = "wound",
+        icon = 134197, -- Interface\Icons\INV_Misc_Herb_16
+        ranks = {
+            {
+                itemID = 10922, rank = 4, roman = "IV", reqLevel = 56, enchantID = 706, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 }, -- Crystal Vial
+                    { itemID = 8923, count = 2 }, -- Essence of Agony
+                    { itemID = 5173, count = 2 }, -- Deathweed
+                },
+            },
+            {
+                itemID = 10921, rank = 3, roman = "III", reqLevel = 48, enchantID = 705, numMade = 1,
+                reagents = {
+                    { itemID = 8925, count = 1 },
+                    { itemID = 8923, count = 1 },
+                    { itemID = 5173, count = 2 },
+                },
+            },
+            {
+                itemID = 10920, rank = 2, roman = "II", reqLevel = 40, enchantID = 704, numMade = 1,
+                reagents = {
+                    { itemID = 3372, count = 1 },
+                    { itemID = 2930, count = 1 },
+                    { itemID = 5173, count = 2 },
+                },
+            },
+            {
+                itemID = 10918, rank = 1, roman = "I", reqLevel = 32, enchantID = 703, numMade = 1,
+                reagents = {
+                    { itemID = 3372, count = 1 },
+                    { itemID = 2930, count = 1 },
+                    { itemID = 5173, count = 1 },
+                },
+            },
+        },
+    },
+}
+
+-- Build fast reverse lookup tables
+Data.PoisonByItemID = {}
+Data.EnchantToPoison = {}
+
+for _, familyKey in ipairs(Data.FamilyOrder) do
+    local family = Data.Families[familyKey]
+    for _, rankInfo in ipairs(family.ranks) do
+        rankInfo.family = familyKey
+        rankInfo.icon = family.icon
+        Data.PoisonByItemID[rankInfo.itemID] = rankInfo
+        if rankInfo.enchantID then
+            Data.EnchantToPoison[rankInfo.enchantID] = rankInfo
+        end
+    end
+end
+
+function Data:Init()
+    self:WarmItemCache()
+end
+
+-- Request item info from server so localized names are cached
+function Data:WarmItemCache()
+    for itemID in pairs(self.PoisonByItemID) do
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(itemID)
+        end
+        PC.GetItemInfo(itemID)
+    end
+    for itemID in pairs(self.Reagents) do
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(itemID)
+        end
+        PC.GetItemInfo(itemID)
+    end
+end
+
+-- Check whether an itemID is a known poison reagent (static or dynamically learned)
+function Data:IsReagent(itemID)
+    if not itemID then
+        return false
+    end
+    if self.Reagents[itemID] then
+        return true
+    end
+    if PC.charDB and PC.charDB.learnedRecipes then
+        for _, recipe in pairs(PC.charDB.learnedRecipes) do
+            if recipe.reagents then
+                for _, r in ipairs(recipe.reagents) do
+                    if r.itemID == itemID then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
+function Data:IsTrackedItem(itemID)
+    return (self.PoisonByItemID[itemID] ~= nil) or self:IsReagent(itemID)
+end
+
+-- Localized display name by itemID (never returns nil)
+function Data:GetItemDisplayName(itemID)
+    if not itemID then
+        return ""
+    end
+    local name = PC.GetItemInfo(itemID)
+    if name and name ~= "" then
+        return name
+    end
+    local poison = self.PoisonByItemID[itemID]
+    if poison then
+        return PC:L("FAMILY_" .. poison.family) .. " " .. (poison.roman or "")
+    end
+    local reagentKey = "REAGENT_" .. tostring(itemID)
+    local fallback = PC:L(reagentKey)
+    if fallback ~= reagentKey then
+        return fallback
+    end
+    return "Item #" .. tostring(itemID)
+end
+
+-- Item icon by itemID with fallback
+function Data:GetItemIcon(itemID, fallbackIcon)
+    local icon = itemID and PC.GetItemIcon(itemID)
+    if icon then
+        return icon
+    end
+    if itemID and self.PoisonByItemID[itemID] then
+        return self.PoisonByItemID[itemID].icon
+    end
+    if itemID and self.Reagents[itemID] then
+        return self.Reagents[itemID].icon
+    end
+    return fallbackIcon or 132273
+end
+
+-- Total vials of a poison family currently in bags (all ranks combined)
+function Data:GetFamilyBagCount(familyKey)
+    local family = self.Families[familyKey]
+    if not family then
+        return 0
+    end
+    local total = 0
+    for _, rankInfo in ipairs(family.ranks) do
+        total = total + (PC.GetItemCount(rankInfo.itemID, false, false) or 0)
+    end
+    return total
+end
+
+-- Highest rank of a poison family currently present in bags
+function Data:GetHighestBagRank(familyKey)
+    local family = self.Families[familyKey]
+    if not family then
+        return nil, 0, 0
+    end
+    local bestRank = nil
+    local bestCount = 0
+    local total = 0
+    for _, rankInfo in ipairs(family.ranks) do
+        local count = PC.GetItemCount(rankInfo.itemID, false, false) or 0
+        total = total + count
+        if not bestRank and count > 0 then
+            bestRank = rankInfo
+            bestCount = count
+        end
+    end
+    return bestRank, bestCount, total
+end
+
+-- Preferred recipe to craft/restock for a family:
+-- 1) Dynamically learned max rank from TRADE_SKILL_SHOW (PoisonCraftCharDB.learnedRecipes)
+-- 2) Fallback from Data.lua based on player level
+function Data:GetTargetRecipe(familyKey)
+    if PC.charDB and PC.charDB.learnedRecipes then
+        local learned = PC.charDB.learnedRecipes[familyKey]
+        if learned and learned.itemID and learned.reagents and #learned.reagents > 0 then
+            return learned, true
+        end
+    end
+
+    local family = self.Families[familyKey]
+    if not family or #family.ranks == 0 then
+        return nil, false
+    end
+
+    local playerLevel = UnitLevel("player") or 60
+    for _, rankInfo in ipairs(family.ranks) do
+        if playerLevel >= (rankInfo.reqLevel or 20) then
+            return rankInfo, false
+        end
+    end
+
+    -- Fallback to lowest rank if player is below minimum poison level
+    return family.ranks[#family.ranks], false
+end
+
+function Data:HasSyncedRecipes()
+    if not (PC.charDB and PC.charDB.learnedRecipes) then
+        return false
+    end
+    for _ in pairs(PC.charDB.learnedRecipes) do
+        return true
+    end
+    return false
+end
+
+function Data:GetPoisonsSpellName()
+    return PC.GetSpellName(self.POISONS_SPELL_ID) or "Poisons"
+end

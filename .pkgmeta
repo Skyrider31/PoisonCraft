@@ -1,0 +1,10 @@
+package-as: PoisonCraft
+
+enable-nolib-creation: no
+
+ignore:
+  - .git
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - README.md

@@ -46,6 +46,8 @@ local LOCALES = {
         FAMILY_crippling       = "Affaiblissant",
         FAMILY_mindnumbing     = "Distraction",
         FAMILY_wound           = "Douloureux",
+        DIRECT_flashpowder     = "Poudre éclipsante",
+        DIRECT_TIP_BUY_ONLY    = "Acheté directement chez le vendeur (Disparition)",
 
         -- Apply button tooltips
         APPLY_TIP_HINT         = "Clic Gauche : Main Droite | Clic Droit : Main Gauche",
@@ -115,6 +117,7 @@ local LOCALES = {
         REAGENT_2930           = "Essence de douleur",
         REAGENT_8923           = "Essence d'agonie",
         REAGENT_5173           = "Feuille de sauge",
+        REAGENT_5140           = "Poudre éclipsante",
     },
 
     en = {
@@ -159,6 +162,8 @@ local LOCALES = {
         FAMILY_crippling       = "Crippling",
         FAMILY_mindnumbing     = "Mind-Numbing",
         FAMILY_wound           = "Wound",
+        DIRECT_flashpowder     = "Flash Powder",
+        DIRECT_TIP_BUY_ONLY    = "Purchased directly from vendor (Vanish)",
 
         -- Apply button tooltips
         APPLY_TIP_HINT         = "Left-Click: Main Hand | Right-Click: Off-Hand",
@@ -228,6 +233,7 @@ local LOCALES = {
         REAGENT_2930           = "Essence of Pain",
         REAGENT_8923           = "Essence of Agony",
         REAGENT_5173           = "Deathweed",
+        REAGENT_5140           = "Flash Powder",
     },
 }
 

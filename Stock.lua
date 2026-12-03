@@ -267,6 +267,31 @@ function Stock:CalculateNeeds()
         end
     end
 
+    -- Direct vendor-bought Rogue supplies (e.g., Flash Powder for Vanish)
+    local directCounts = {}
+    local directMissing = {}
+    for _, key in ipairs(PC.Data.DirectRestockOrder) do
+        local item = PC.Data.DirectRestockItems[key]
+        if item then
+            local have = PC.GetItemCount(item.itemID, false, false) or 0
+            local target = self:GetTarget(key)
+            local missing = math.max(0, target - have)
+            directCounts[key] = have
+            directMissing[key] = missing
+
+            if missing > 0 then
+                toBuy[item.itemID] = (toBuy[item.itemID] or 0) + missing
+                totalReagentsToBuy = totalReagentsToBuy + missing
+                table.insert(toBuyList, {
+                    itemID = item.itemID,
+                    qty = missing,
+                    have = have,
+                    raw = target,
+                })
+            end
+        end
+    end
+
     table.sort(toBuyList, function(a, b)
         return a.itemID < b.itemID
     end)
@@ -275,6 +300,8 @@ function Stock:CalculateNeeds()
         currentPoisons = currentPoisons,
         missingPoisons = missingPoisons,
         totalMissingPoisons = totalMissingPoisons,
+        directCounts = directCounts,
+        directMissing = directMissing,
         rawReagentsNeeded = rawReagentsNeeded,
         toBuy = toBuy,
         toBuyList = toBuyList,

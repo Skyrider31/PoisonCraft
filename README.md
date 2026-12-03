@@ -25,7 +25,7 @@
   - **Lockable Position**: Drag via the left logo handle and lock it in place so you never mis-drag in combat.
 
 - **Smart Vendor Auto-Restocking & 1-Click Crafting**
-  - **Per-Character Quotas**: Set target counts for all 5 Classic poison families (*Instant, Deadly, Crippling, Mind-Numbing, Wound*) via mouse wheel or `-`/`+` (step of `5`, hold `Shift` for `1`).
+  - **Per-Character Quotas**: Set target counts for all 5 Classic poison families (*Instant, Deadly, Crippling, Mind-Numbing, Wound*) plus **Flash Powder** (*Vanish*) via mouse wheel or `-`/`+` (step of `5`, hold `Shift` for `1`).
   - **Exact Differential Calculation**: Subtracts both poisons already in your bags **and** reagents already in your bags before computing what to buy.
   - **Automatic Poison Vendor Detection**: Automatically opens the Configuration & Stock panel when speaking to any Rogue poison vendor, and purchases the exact missing reagent quantities (including individual vial counts for 5-stack items).
   - **Dynamic Recipe Sync**: Automatically scans your learned max-rank recipes when opening the **Poisons** profession window (supports both Classic `TradeSkillFrame` and modern `C_TradeSkillUI` on WoW Forever `16001`).
@@ -75,7 +75,7 @@
   - **Position verrouillable** : Déplacez la barre via la poignée gauche (logo) puis verrouillez-la pour éviter tout déplacement involontaire en combat.
 
 - **Restock automatique intelligent & Fabrication en 1 clic**
-  - **Quotas par personnage** : Définissez vos objectifs pour les 5 familles de poisons (*Instantané, Mortel, Affaiblissant, Distraction, Douloureux*) à la molette ou via `-`/`+` (crans de `5`, `Maj` pour `1`).
+  - **Quotas par personnage** : Définissez vos objectifs pour les 5 familles de poisons (*Instantané, Mortel, Affaiblissant, Distraction, Douloureux*) ainsi que la **Poudre éclipsante** (*Disparition*) à la molette ou via `-`/`+` (crans de `5`, `Maj` pour `1`).
   - **Calcul différentiel exact** : Soustrait les poisons déjà en sac **et** les composants déjà possédés avant d'acheter uniquement le strict nécessaire.
   - **Ouverture & achat automatiques chez le vendeur** : Ouvre automatiquement la fenêtre Paramètres & Achats devant un vendeur de poisons et achète les quantités exactes manquantes (y compris à l'unité pour les fioles vendues par lots de 5).
   - **Synchronisation dynamique des recettes** : Scanne automatiquement vos rangs max appris à l'ouverture du métier **Poisons** (compatible Classic `TradeSkillFrame` et WoW Forever `16001` `C_TradeSkillUI`).

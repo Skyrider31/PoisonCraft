@@ -18,7 +18,7 @@ Data.FamilyOrder = {
     "wound",
 }
 
--- Known Classic Era poison reagents (itemID -> metadata)
+-- Known Classic Era poison reagents & vendor Rogue supplies (itemID -> metadata)
 Data.Reagents = {
     [3371] = { itemID = 3371, icon = 134763 }, -- Empty Vial / Fiole vide
     [3372] = { itemID = 3372, icon = 134766 }, -- Leaded Vial / Fiole plombée
@@ -28,11 +28,25 @@ Data.Reagents = {
     [2930] = { itemID = 2930, icon = 134797 }, -- Essence of Pain / Essence de douleur
     [8923] = { itemID = 8923, icon = 134795 }, -- Essence of Agony / Essence d'agonie
     [5173] = { itemID = 5173, icon = 134194 }, -- Deathweed / Feuille de sauge
+    [5140] = { itemID = 5140, icon = 133858 }, -- Flash Powder / Poudre éclipsante (Vanish)
+}
+
+-- Direct vendor-bought Rogue supplies with configurable quotas (no crafting required)
+Data.DirectRestockOrder = {
+    "flashpowder",
+}
+
+Data.DirectRestockItems = {
+    flashpowder = {
+        key = "flashpowder",
+        itemID = 5140,
+        icon = 133858, -- Interface\Icons\INV_Misc_Powder_Purple
+    },
 }
 
 -- Extra Rogue poison-vendor signature items (ensure poison vendor detection on all servers)
 Data.VendorTriggerItems = {
-    [5140] = true, -- Flash Powder / Poudre aveuglante
+    [5140] = true, -- Flash Powder / Poudre éclipsante
     [5530] = true, -- Blinding Powder / Poudre aveuglante (legacy)
     [2931] = true, -- Maiden's Anguish
     [5172] = true, -- Lethargy Root

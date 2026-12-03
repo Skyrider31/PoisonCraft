@@ -679,7 +679,84 @@ function UI:CreateStockDrawer()
         self.quotaRows[familyKey] = row
     end
 
-    local afterRowsY = rowsStartY - (5 * (rowHeight + rowGap)) - 4
+    -- Direct vendor-bought Rogue supplies (e.g., Flash Powder / Poudre éclipsante)
+    self.directQuotaRows = {}
+    local totalQuotaRows = #PC.Data.FamilyOrder
+
+    for _, directKey in ipairs(PC.Data.DirectRestockOrder) do
+        local item = PC.Data.DirectRestockItems[directKey]
+        if item then
+            totalQuotaRows = totalQuotaRows + 1
+            local y = rowsStartY - ((totalQuotaRows - 1) * (rowHeight + rowGap))
+
+            local row = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+            row:SetSize(INNER_WIDTH, rowHeight)
+            row:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
+            ApplyBackdrop(row, C.BG_PANEL, C.BORDER)
+            row:EnableMouse(true)
+            row:EnableMouseWheel(true)
+            row.directKey = directKey
+            row.itemID = item.itemID
+
+            row:SetScript("OnMouseWheel", function(self, delta)
+                local step = IsShiftKeyDown() and 1 or 5
+                PC.Stock:AdjustTarget(self.directKey, delta > 0 and step or -step)
+            end)
+
+            row:SetScript("OnEnter", function(self)
+                SetBorderColor(self, C.VENOM)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(PC.Data:GetItemDisplayName(self.itemID), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+                GameTooltip:AddLine(PC:L("DIRECT_TIP_BUY_ONLY"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], true)
+                GameTooltip:AddLine(PC:L("STOCK_WHEEL_HINT"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3], true)
+                GameTooltip:Show()
+            end)
+
+            row:SetScript("OnLeave", function(self)
+                SetBorderColor(self, C.BORDER)
+                GameTooltip:Hide()
+            end)
+
+            local icon = row:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(18, 18)
+            icon:SetPoint("LEFT", row, "LEFT", 5, 0)
+            icon:SetTexture(PC.Data:GetItemIcon(item.itemID, item.icon))
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            row.icon = icon
+
+            local nameText = row:CreateFontString(nil, "OVERLAY")
+            nameText:SetFont(STANDARD_TEXT_FONT, 11, "")
+            nameText:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+            SetColor(nameText, C.TEXT_PRIMARY)
+            nameText:SetText(PC:L("DIRECT_" .. directKey))
+            row.nameText = nameText
+
+            local plusBtn = CreateDarkButton(row, 18, 18, "+", 12)
+            plusBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            plusBtn:SetScript("OnClick", function()
+                local step = IsShiftKeyDown() and 1 or 5
+                PC.Stock:AdjustTarget(directKey, step)
+            end)
+
+            local minusBtn = CreateDarkButton(row, 18, 18, "-", 12)
+            minusBtn:SetPoint("RIGHT", plusBtn, "LEFT", -3, 0)
+            minusBtn:SetScript("OnClick", function()
+                local step = IsShiftKeyDown() and 1 or 5
+                PC.Stock:AdjustTarget(directKey, -step)
+            end)
+
+            local ratioText = row:CreateFontString(nil, "OVERLAY")
+            ratioText:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+            ratioText:SetPoint("RIGHT", minusBtn, "LEFT", -8, 0)
+            ratioText:SetJustifyH("RIGHT")
+            SetColor(ratioText, C.TOXIC)
+            row.ratioText = ratioText
+
+            self.directQuotaRows[directKey] = row
+        end
+    end
+
+    local afterRowsY = rowsStartY - (totalQuotaRows * (rowHeight + rowGap)) - 4
 
     -- Missing Reagents Panel (dynamically sized)
     local reagentPanel = CreateFrame("Frame", nil, panel, "BackdropTemplate")
@@ -883,13 +960,36 @@ function UI:UpdateStockDrawer()
         end
     end
 
+    -- Update direct vendor-bought Rogue supply rows (e.g., Flash Powder)
+    if self.directQuotaRows then
+        for _, directKey in ipairs(PC.Data.DirectRestockOrder) do
+            local row = self.directQuotaRows[directKey]
+            local item = PC.Data.DirectRestockItems[directKey]
+            if row and item then
+                local inBag = (needs.directCounts and needs.directCounts[directKey]) or 0
+                local target = PC.Stock:GetTarget(directKey)
+                row.icon:SetTexture(PC.Data:GetItemIcon(item.itemID, item.icon))
+                row.nameText:SetText(PC:L("DIRECT_" .. directKey))
+                row.ratioText:SetText(string.format("%d / %d", inBag, target))
+
+                if target == 0 then
+                    SetColor(row.ratioText, C.TEXT_MUTED)
+                elseif inBag >= target then
+                    SetColor(row.ratioText, C.TOXIC)
+                else
+                    SetColor(row.ratioText, C.AMBER)
+                end
+            end
+        end
+    end
+
     -- Hide all pooled reagent lines before populating
     for _, line in ipairs(self.reagentLinePool) do
         line:Hide()
     end
 
     local reagentPanelHeight = 24
-    if needs.totalMissingPoisons == 0 then
+    if needs.totalMissingPoisons == 0 and #needs.toBuyList == 0 then
         self.reagentHeader:SetText(PC:L("STOCK_ALL_MET"))
         SetColor(self.reagentHeader, C.TOXIC)
     elseif #needs.toBuyList == 0 then

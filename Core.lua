@@ -63,6 +63,7 @@ PC.Defaults = {
             deadly = 40,
             mindnumbing = 0,
             wound = 0,
+            flashpowder = 0,
         },
         slotPoison = {
             mh = "instant",

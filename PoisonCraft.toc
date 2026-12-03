@@ -3,6 +3,7 @@
 ## Notes: One-click Rogue poison application and smart vendor restocking (EN/FR)
 ## Author: Robin
 ## Version: @project-version@
+## X-Curse-Project-ID: 1848818
 ## IconTexture: Interface\AddOns\PoisonCraft\Media\logo
 ## SavedVariables: PoisonCraftDB
 ## SavedVariablesPerCharacter: PoisonCraftCharDB

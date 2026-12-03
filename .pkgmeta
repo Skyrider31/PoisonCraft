@@ -8,3 +8,4 @@ ignore:
   - .gitignore
   - .pkgmeta
   - README.md
+  - curseforge-logo.png

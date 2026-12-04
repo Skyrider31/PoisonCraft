@@ -43,6 +43,17 @@ local POLL_INTERVAL = 0.5
 local WARN_SECONDS = 180 -- 3 minutes
 local WARN_CHARGES = 10
 
+-- Restricted environment snippet: runs securely EVEN IN COMBAT on mouse wheel!
+local SECURE_MOUSEWHEEL_SNIPPET = [[
+    local count = self:GetAttribute("pc_count") or 5
+    local idx = self:GetAttribute("pc_idx") or 1
+    local step = (delta > 0) and -1 or 1
+    idx = ((idx - 1 + step) % count) + 1
+    self:SetAttribute("pc_idx", idx)
+    local macro = self:GetAttribute("pc_macro_" .. idx) or ""
+    self:SetAttribute("macrotext1", macro)
+]]
+
 local function FormatRemainingTime(seconds)
     if seconds <= 0 then
         return "0s"
@@ -60,6 +71,15 @@ function Apply:FormatExactTime(seconds)
     local mins = math.floor(seconds / 60)
     local secs = math.floor(seconds % 60)
     return string.format("%d:%02d", mins, secs)
+end
+
+local function GetFamilyIndex(familyKey)
+    for i, key in ipairs(PC.Data.FamilyOrder) do
+        if key == familyKey then
+            return i
+        end
+    end
+    return 1
 end
 
 -- Per-character assigned poison family for Main Hand ("mh") / Off-Hand ("oh")
@@ -90,32 +110,70 @@ end
 
 function Apply:CycleSlotPoison(slotKey, delta)
     local order = PC.Data.FamilyOrder
-    local current = self:GetSlotPoison(slotKey)
-    local currentIdx = 1
-    for i, key in ipairs(order) do
-        if key == current then
-            currentIdx = i
-            break
-        end
-    end
+    local currentIdx = GetFamilyIndex(self:GetSlotPoison(slotKey))
     local step = (delta and delta > 0) and -1 or 1
     local nextIdx = ((currentIdx - 1 + step) % #order) + 1
     self:SetSlotPoison(slotKey, order[nextIdx])
 end
 
--- Register a minimalist 1-click SecureActionButton for Main Hand ("mh") or Off-Hand ("oh")
+-- Called from OnAttributeChanged("pc_idx") — 100% safe IN COMBAT (no SetAttribute calls)
+function Apply:OnSlotIndexChanged(slotKey, idx)
+    local familyKey = PC.Data.FamilyOrder[idx]
+    if not familyKey then
+        return
+    end
+
+    if PC.charDB then
+        PC.charDB.slotPoison = PC.charDB.slotPoison or {}
+        PC.charDB.slotPoison[slotKey] = familyKey
+    end
+
+    local btn = self.slotButtons[slotKey]
+    if btn then
+        local bestRank, rankCount, totalCount = PC.Data:GetHighestBagRank(familyKey)
+        btn.familyKey = familyKey
+        btn.bestRank = bestRank
+        btn.rankCount = rankCount
+        btn.totalCount = totalCount
+    end
+
+    if PC.UI then
+        if PC.UI.UpdateWeaponIndicators then
+            PC.UI:UpdateWeaponIndicators()
+        end
+        if PC.UI.UpdateWeaponSelectors then
+            PC.UI:UpdateWeaponSelectors()
+        end
+        if btn and GameTooltip:IsOwned(btn) and btn.RefreshTooltip then
+            btn:RefreshTooltip()
+        end
+    end
+end
+
+-- Register a minimalist 1-click SecureActionButton + SecureHandlerMouseWheel for MH / OH
 function Apply:RegisterSlotButton(slotKey, button)
     self.slotButtons[slotKey] = button
     button.slotKey = slotKey
     button.invSlot = (slotKey == "mh") and 16 or 17
     button:RegisterForClicks("LeftButtonUp")
+
+    button:HookScript("OnAttributeChanged", function(self, name, value)
+        if name == "pc_idx" and type(value) == "number" then
+            Apply:OnSlotIndexChanged(self.slotKey, value)
+        end
+    end)
+
     if not InCombatLockdown() then
         button:SetAttribute("useOnKeyDown", false)
+        button:SetAttribute("_onmousewheel", SECURE_MOUSEWHEEL_SNIPPET)
+    else
+        self.pendingSecureUpdate = true
     end
+
     self:UpdateSlotButton(slotKey)
 end
 
--- Bind the highest available rank of the slot's assigned poison to a 1-click macro
+-- Pre-populate all 5 poison macros on the button out of combat so mouse-wheel switching works IN COMBAT!
 function Apply:UpdateSlotButton(slotKey)
     local btn = self.slotButtons[slotKey]
     if not btn then
@@ -123,6 +181,7 @@ function Apply:UpdateSlotButton(slotKey)
     end
 
     local familyKey = self:GetSlotPoison(slotKey)
+    local currentIdx = GetFamilyIndex(familyKey)
     local bestRank, rankCount, totalCount = PC.Data:GetHighestBagRank(familyKey)
     btn.familyKey = familyKey
     btn.bestRank = bestRank
@@ -130,16 +189,29 @@ function Apply:UpdateSlotButton(slotKey)
     btn.totalCount = totalCount
 
     if not InCombatLockdown() then
+        local order = PC.Data.FamilyOrder
         btn:SetAttribute("type", "macro")
         btn:SetAttribute("useOnKeyDown", false)
-        if bestRank then
-            local localizedName = PC.GetItemInfo(bestRank.itemID)
-            local useTarget = (localizedName and localizedName ~= "") and localizedName or ("item:" .. bestRank.itemID)
-            local macro = "/use " .. useTarget .. "\n/use " .. tostring(btn.invSlot) .. "\n/click StaticPopup1Button1"
-            btn:SetAttribute("macrotext1", macro)
-        else
-            btn:SetAttribute("macrotext1", "")
+        btn:SetAttribute("_onmousewheel", SECURE_MOUSEWHEEL_SNIPPET)
+        btn:SetAttribute("pc_count", #order)
+
+        local activeMacro = ""
+        for idx, famKey in ipairs(order) do
+            local rankInfo = PC.Data:GetHighestBagRank(famKey)
+            local macro = ""
+            if rankInfo then
+                local localizedName = PC.GetItemInfo(rankInfo.itemID)
+                local useTarget = (localizedName and localizedName ~= "") and localizedName or ("item:" .. rankInfo.itemID)
+                macro = "/use " .. useTarget .. "\n/use " .. tostring(btn.invSlot) .. "\n/click StaticPopup1Button1"
+            end
+            btn:SetAttribute("pc_macro_" .. idx, macro)
+            if idx == currentIdx then
+                activeMacro = macro
+            end
         end
+
+        btn:SetAttribute("pc_idx", currentIdx)
+        btn:SetAttribute("macrotext1", activeMacro)
     else
         self.pendingSecureUpdate = true
     end

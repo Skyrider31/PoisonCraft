@@ -224,7 +224,7 @@ function UI:CreateHUD()
             "Button",
             "PoisonCraftSlotBtn_" .. slotKey,
             hud,
-            "SecureActionButtonTemplate, BackdropTemplate"
+            "SecureActionButtonTemplate, SecureHandlerMouseWheelTemplate, BackdropTemplate"
         )
         btn:SetSize(42, 40)
         btn:SetPoint("TOPLEFT", hud, "TOPLEFT", xOffset, -4)
@@ -260,20 +260,10 @@ function UI:CreateHUD()
         SetColor(timerText, C.RED)
         btn.timerText = timerText
 
-        -- Mouse wheel cycles assigned poison family on this hand
-        btn:SetScript("OnMouseWheel", function(self, delta)
-            if InCombatLockdown() then
-                PC:Print(PC:L("MSG_IN_COMBAT"))
-                return
-            end
-            PC.Apply:CycleSlotPoison(self.slotKey, delta)
-            if GameTooltip:IsOwned(self) then
-                self:GetScript("OnEnter")(self)
-            end
-        end)
+        -- Note: Mouse wheel switching is handled securely in combat by SecureHandlerMouseWheelTemplate
+        -- (_onmousewheel snippet registered in Apply:RegisterSlotButton), never overwritten here!
 
-        btn:SetScript("OnEnter", function(self)
-            SetBorderColor(self, C.TOXIC)
+        function btn:RefreshTooltip()
             local st = PC.Apply.weaponState[self.slotKey]
             local handKey = (self.slotKey == "mh") and "MH_FULL" or "OH_FULL"
             local handName = PC:L(handKey)
@@ -288,7 +278,9 @@ function UI:CreateHUD()
                 GameTooltip:AddLine(PC:L("WEAPON_TIP_NO_WEAPON"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
             elseif st.hasEnchant then
                 local activeName = st.poison and PC.Data:GetItemDisplayName(st.poison.itemID) or PC:L("ENCHANT_UNKNOWN")
-                GameTooltip:AddLine(activeName, C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+                local isMatching = st.poison and (st.poison.family == assignedFam)
+                local activeCol = isMatching and C.TOXIC or C.AMBER
+                GameTooltip:AddLine(PC:L("WEAPON_TIP_ACTIVE", activeName), activeCol[1], activeCol[2], activeCol[3])
                 GameTooltip:AddLine(
                     PC:L("WEAPON_TIP_TIME", PC.Apply:FormatExactTime(st.seconds)),
                     C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3]
@@ -298,6 +290,9 @@ function UI:CreateHUD()
                         PC:L("WEAPON_TIP_CHARGES", st.charges),
                         C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3]
                     )
+                end
+                if not isMatching then
+                    GameTooltip:AddLine(PC:L("WEAPON_TIP_MISMATCH"), C.AMBER[1], C.AMBER[2], C.AMBER[3], true)
                 end
             else
                 GameTooltip:AddLine(PC:L("WEAPON_TIP_NONE"), C.RED[1], C.RED[2], C.RED[3])
@@ -323,6 +318,11 @@ function UI:CreateHUD()
             GameTooltip:AddLine(PC:L("SLOT_CLICK_APPLY", handName), C.VENOM[1], C.VENOM[2], C.VENOM[3])
             GameTooltip:AddLine(PC:L("SLOT_WHEEL_CYCLE"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
             GameTooltip:Show()
+        end
+
+        btn:SetScript("OnEnter", function(self)
+            SetBorderColor(self, C.TOXIC)
+            self:RefreshTooltip()
         end)
 
         btn:SetScript("OnLeave", function()
@@ -365,20 +365,30 @@ function UI:UpdateWeaponIndicators()
                 btn.icon:SetTexture(familyData and familyData.icon or 132273)
             end
 
-            -- Single-line remaining time (no wrapping/overflow) + status border
-            btn.timerText:SetText(st.shortText or st.displayText)
+            -- Check whether the weapon's active poison matches the currently selected poison on this slot
+            local isMatchingPoison = st.hasEnchant and st.poison and (st.poison.family == assignedFam)
+            local isDifferentPoison = st.hasEnchant and (not isMatchingPoison)
 
-            if st.status == "ok" then
+            if isMatchingPoison then
+                btn.timerText:SetText(st.shortText or st.displayText)
                 btn.icon:SetDesaturated(false)
                 btn.icon:SetAlpha(1.0)
-                SetColor(btn.timerText, C.TOXIC)
-                SetBorderColor(btn, C.VENOM)
-            elseif st.status == "warn" then
-                btn.icon:SetDesaturated(false)
-                btn.icon:SetAlpha(1.0)
+                if st.status == "warn" then
+                    SetColor(btn.timerText, C.AMBER)
+                    SetBorderColor(btn, C.AMBER)
+                else
+                    SetColor(btn.timerText, C.TOXIC)
+                    SetBorderColor(btn, C.VENOM)
+                end
+            elseif isDifferentPoison then
+                -- Weapon has a different poison/enchant active than the one selected via mouse wheel
+                btn.timerText:SetText(PC:L("POISON_OTHER"))
+                btn.icon:SetDesaturated(total == 0)
+                btn.icon:SetAlpha(total == 0 and 0.45 or 0.82)
                 SetColor(btn.timerText, C.AMBER)
                 SetBorderColor(btn, C.AMBER)
             else
+                btn.timerText:SetText(st.shortText or st.displayText)
                 btn.icon:SetDesaturated(total == 0)
                 btn.icon:SetAlpha(total == 0 and 0.45 or 0.78)
                 SetColor(btn.timerText, C.RED)

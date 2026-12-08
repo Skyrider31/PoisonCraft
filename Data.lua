@@ -237,6 +237,27 @@ Data.Families = {
     },
 }
 
+-- Classic Era / WoW Forever Sharpening Stones (ordered from best raid stone to lowest)
+Data.SharpeningStones = {
+    { itemID = 18262, enchantID = 2506, icon = 135252 }, -- Elemental Sharpening Stone (+2% crit)
+    { itemID = 23122, enchantID = 2684, icon = 135249 }, -- Consecrated Sharpening Stone (+100 AP vs Undead)
+    { itemID = 12404, enchantID = 1643, icon = 135252 }, -- Dense Sharpening Stone (+8 dmg)
+    { itemID = 7964,  enchantID = 483,  icon = 135251 }, -- Solid Sharpening Stone (+6 dmg)
+    { itemID = 2871,  enchantID = 14,   icon = 135250 }, -- Heavy Sharpening Stone (+4 dmg)
+    { itemID = 2863,  enchantID = 13,   icon = 135249 }, -- Coarse Sharpening Stone (+3 dmg)
+    { itemID = 2862,  enchantID = 40,   icon = 135248 }, -- Rough Sharpening Stone (+2 dmg)
+}
+
+Data.StoneByItemID = {}
+Data.EnchantToStone = {}
+for idx, stone in ipairs(Data.SharpeningStones) do
+    stone.index = idx
+    Data.StoneByItemID[stone.itemID] = stone
+    if stone.enchantID then
+        Data.EnchantToStone[stone.enchantID] = stone
+    end
+end
+
 -- Build fast reverse lookup tables
 Data.PoisonByItemID = {}
 Data.EnchantToPoison = {}
@@ -271,6 +292,12 @@ function Data:WarmItemCache()
         end
         PC.GetItemInfo(itemID)
     end
+    for _, stone in ipairs(self.SharpeningStones) do
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(stone.itemID)
+        end
+        PC.GetItemInfo(stone.itemID)
+    end
 end
 
 -- Check whether an itemID is a known poison reagent (static or dynamically learned)
@@ -296,7 +323,20 @@ function Data:IsReagent(itemID)
 end
 
 function Data:IsTrackedItem(itemID)
-    return (self.PoisonByItemID[itemID] ~= nil) or self:IsReagent(itemID)
+    return (self.PoisonByItemID[itemID] ~= nil)
+        or (self.StoneByItemID[itemID] ~= nil)
+        or self:IsReagent(itemID)
+end
+
+-- Highest-priority sharpening stone currently in bags (or nil if none)
+function Data:GetBestBagStone()
+    for _, stone in ipairs(self.SharpeningStones) do
+        local count = PC.GetItemCount(stone.itemID, false, false) or 0
+        if count > 0 then
+            return stone, count
+        end
+    end
+    return nil, 0
 end
 
 -- Localized display name by itemID (never returns nil)
@@ -317,6 +357,11 @@ function Data:GetItemDisplayName(itemID)
     if fallback ~= reagentKey then
         return fallback
     end
+    local stoneKey = "STONE_" .. tostring(itemID)
+    local stoneFallback = PC:L(stoneKey)
+    if stoneFallback ~= stoneKey then
+        return stoneFallback
+    end
     return "Item #" .. tostring(itemID)
 end
 
@@ -331,6 +376,9 @@ function Data:GetItemIcon(itemID, fallbackIcon)
     end
     if itemID and self.Reagents[itemID] then
         return self.Reagents[itemID].icon
+    end
+    if itemID and self.StoneByItemID[itemID] then
+        return self.StoneByItemID[itemID].icon
     end
     return fallbackIcon or 132273
 end

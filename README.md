@@ -21,7 +21,8 @@
     - Electric Lime `#76FF03` — active & healthy
     - Amber `#F59E0B` — `<= 3 min` or `<= 10` charges left
     - Blood Red `#EF4444` — no poison applied
-  - **Mouse-Wheel Poison Switching**: Scroll over **MH** or **OH** to cycle between all 5 poison families on the fly (saved per character).
+  - **Mouse-Wheel Poison Switching (In-Combat Safe)**: Scroll over **MH** or **OH** to cycle between all 5 poison families on the fly — even during combat (`SecureHandlerMouseWheelTemplate`) — with instant amber `SWAP` indicator if the selected poison differs from the active one.
+  - **Compact Sharpening Stones Row**: Optional slim strip right beneath **MH** / **OH** for 1-click Sharpening Stones (*Elemental, Consecrated, Dense, Solid, Heavy, Coarse, Rough*) with independent live timer tracking (supports stacked Poisons + Sharpening Stones on WoW Forever!) and in-combat mouse-wheel switching.
   - **Lockable Position**: Drag via the left logo handle and lock it in place so you never mis-drag in combat.
 
 - **Smart Vendor Auto-Restocking & 1-Click Crafting**
@@ -71,7 +72,8 @@
     - Vert lime `#76FF03` — poison actif
     - Ambre `#F59E0B` — moins de `3 min` ou `<= 10` charges restantes
     - Rouge sang `#EF4444` — arme sans poison
-  - **Changement rapide à la molette** : Faites défiler la molette sur **MD** ou **MG** pour changer instantanément de poison (sauvegardé par personnage).
+  - **Changement rapide à la molette (même en combat)** : Faites défiler la molette sur **MD** ou **MG** pour changer instantanément de poison — y compris en plein combat (`SecureHandlerMouseWheelTemplate`) — avec indicateur ambre `AUTRE` si le poison sélectionné diffère de celui actif.
+  - **Rangée compacte Pierres à aiguiser** : Bandeau discret et activable sous **MD** / **MG** pour poser en 1 clic vos pierres à aiguiser (*Élémentaire, Consacrée, Dense, Solide, Lourde, Grossière, Brute*) avec suivi indépendant du temps restant (compatible cumul Poison + Pierre sur WoW Forever) et molette en combat.
   - **Position verrouillable** : Déplacez la barre via la poignée gauche (logo) puis verrouillez-la pour éviter tout déplacement involontaire en combat.
 
 - **Restock automatique intelligent & Fabrication en 1 clic**

@@ -8,8 +8,9 @@ PC.UI = UI
 
 local C = PC.Colors
 
-local MINI_WIDTH = 132
+local MINI_WIDTH = 136
 local MINI_HEIGHT = 60
+local MINI_HEIGHT_STONES = 86
 
 local CONFIG_WIDTH = 276
 local PAD = 8
@@ -181,9 +182,16 @@ function UI:CreateHUD()
     local handle = CreateFrame("Button", "PoisonCraftMiniHandle", hud, "BackdropTemplate")
     handle:SetSize(22, MINI_HEIGHT - 8)
     handle:SetPoint("LEFT", hud, "LEFT", 5, 0)
+    handle:SetFrameLevel(22)
+    handle:SetHitRectInsets(0, 0, 0, 0)
     ApplyBackdrop(handle, C.BG_PANEL, C.BORDER)
     handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     handle:RegisterForDrag("LeftButton")
+
+    local handleHover = handle:CreateTexture(nil, "HIGHLIGHT")
+    handleHover:SetColorTexture(1, 1, 1, 0.12)
+    handleHover:SetPoint("TOPLEFT", handle, "TOPLEFT", 1, -1)
+    handleHover:SetPoint("BOTTOMRIGHT", handle, "BOTTOMRIGHT", -1, 1)
 
     local handleIcon = handle:CreateTexture(nil, "ARTWORK")
     handleIcon:SetSize(18, 18)
@@ -198,7 +206,6 @@ function UI:CreateHUD()
     handle:SetScript("OnDragStop", StopHUDDrag)
     handle:SetScript("OnEnter", function(self)
         SetBorderColor(self, C.VENOM)
-        SetBgColor(self, C.BG_HOVER)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(C.HEX_TEXT .. "Poison" .. C.HEX_TOXIC .. "Craft" .. C.HEX_RESET)
         GameTooltip:AddLine(PC:L("HANDLE_TIP_CLICK"), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
@@ -211,7 +218,6 @@ function UI:CreateHUD()
     end)
     handle:SetScript("OnLeave", function(self)
         SetBorderColor(self, C.BORDER)
-        SetBgColor(self, C.BG_PANEL)
         GameTooltip:Hide()
     end)
     self.miniHandle = handle
@@ -226,8 +232,10 @@ function UI:CreateHUD()
             hud,
             "SecureActionButtonTemplate, SecureHandlerMouseWheelTemplate, BackdropTemplate"
         )
-        btn:SetSize(42, 40)
+        btn:SetSize(44, 40)
         btn:SetPoint("TOPLEFT", hud, "TOPLEFT", xOffset, -4)
+        btn:SetFrameLevel(22)
+        btn:SetHitRectInsets(0, 0, 0, 0)
         ApplyBackdrop(btn, C.BG_PANEL, C.BORDER)
         btn:EnableMouseWheel(true)
 
@@ -237,6 +245,12 @@ function UI:CreateHUD()
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         icon:SetTexture(132273)
         btn.icon = icon
+
+        -- Native Blizzard HIGHLIGHT layer: instant zero-flicker hover sheen, never conflicts with status border!
+        local hoverTex = btn:CreateTexture(nil, "HIGHLIGHT")
+        hoverTex:SetColorTexture(1, 1, 1, 0.16)
+        hoverTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+        hoverTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
 
         -- Top-left tiny hand badge ("MD"/"MH" or "MG"/"OH")
         local tagBg = btn:CreateTexture(nil, "OVERLAY")
@@ -277,7 +291,9 @@ function UI:CreateHUD()
             if not st.hasWeapon then
                 GameTooltip:AddLine(PC:L("WEAPON_TIP_NO_WEAPON"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
             elseif st.hasEnchant then
-                local activeName = st.poison and PC.Data:GetItemDisplayName(st.poison.itemID) or PC:L("ENCHANT_UNKNOWN")
+                local activeName = (st.poison and PC.Data:GetItemDisplayName(st.poison.itemID))
+                    or (st.stone and PC.Data:GetItemDisplayName(st.stone.itemID))
+                    or PC:L("ENCHANT_UNKNOWN")
                 local isMatching = st.poison and (st.poison.family == assignedFam)
                 local activeCol = isMatching and C.TOXIC or C.AMBER
                 GameTooltip:AddLine(PC:L("WEAPON_TIP_ACTIVE", activeName), activeCol[1], activeCol[2], activeCol[3])
@@ -321,12 +337,10 @@ function UI:CreateHUD()
         end
 
         btn:SetScript("OnEnter", function(self)
-            SetBorderColor(self, C.TOXIC)
             self:RefreshTooltip()
         end)
 
         btn:SetScript("OnLeave", function()
-            UI:UpdateWeaponIndicators()
             GameTooltip:Hide()
         end)
 
@@ -335,9 +349,127 @@ function UI:CreateHUD()
     end
 
     CreateMinimalSlot("mh", 33)
-    CreateMinimalSlot("oh", 83)
+    CreateMinimalSlot("oh", 85)
+
+    -- 2 Smaller Sharpening Stone Buttons directly underneath MD & MG
+    self.stoneSlots = {}
+
+    local function CreateMinimalStoneSlot(slotKey, xOffset)
+        local btn = CreateFrame(
+            "Button",
+            "PoisonCraftStoneBtn_" .. slotKey,
+            hud,
+            "SecureActionButtonTemplate, SecureHandlerMouseWheelTemplate, BackdropTemplate"
+        )
+        btn:SetSize(44, 22)
+        btn:SetPoint("TOPLEFT", hud, "TOPLEFT", xOffset, -60)
+        btn:SetFrameLevel(22)
+        btn:SetHitRectInsets(0, 0, 0, 0)
+        ApplyBackdrop(btn, C.BG_PANEL, C.BORDER)
+        btn:EnableMouseWheel(true)
+
+        local hoverTex = btn:CreateTexture(nil, "HIGHLIGHT")
+        hoverTex:SetColorTexture(1, 1, 1, 0.16)
+        hoverTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+        hoverTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+
+        local icon = btn:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(12, 12)
+        icon:SetPoint("LEFT", btn, "LEFT", 3, 0)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        icon:SetTexture(135252)
+        btn.icon = icon
+
+        local timeText = btn:CreateFontString(nil, "OVERLAY")
+        timeText:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+        timeText:SetPoint("LEFT", icon, "RIGHT", 1, 0)
+        timeText:SetPoint("RIGHT", btn, "RIGHT", -1, 0)
+        timeText:SetWordWrap(false)
+        timeText:SetJustifyH("CENTER")
+        SetColor(timeText, C.RED)
+        btn.timeText = timeText
+
+        function btn:RefreshTooltip()
+            local st = PC.Apply.weaponState[self.slotKey]
+            local handKey = (self.slotKey == "mh") and "MH_FULL" or "OH_FULL"
+            local handName = PC:L(handKey)
+            local stoneInfo = self.stoneInfo or PC.Apply:GetSlotStone(self.slotKey)
+            local stoneName = stoneInfo and PC.Data:GetItemDisplayName(stoneInfo.itemID) or ""
+            local count = self.stoneCount or 0
+
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(PC:L("STONE_TITLE", handName), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
+
+            if st.hasStone then
+                local activeStoneName = (st.stone and PC.Data:GetItemDisplayName(st.stone.itemID))
+                    or st.stoneLabel
+                    or PC:L("ENCHANT_UNKNOWN")
+                local isMatching = (not st.stone) or (stoneInfo and st.stone.itemID == stoneInfo.itemID)
+                local col = isMatching and C.TOXIC or C.AMBER
+                GameTooltip:AddLine(PC:L("WEAPON_TIP_ACTIVE", activeStoneName), col[1], col[2], col[3])
+                GameTooltip:AddLine(
+                    PC:L("WEAPON_TIP_TIME", PC.Apply:FormatExactTime(st.stoneSeconds)),
+                    C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3]
+                )
+            else
+                GameTooltip:AddLine(PC:L("WEAPON_TIP_NONE"), C.RED[1], C.RED[2], C.RED[3])
+            end
+
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(PC:L("STONE_ASSIGNED", stoneName), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+            GameTooltip:AddLine(PC:L("STONE_STOCK", count), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+            if count == 0 then
+                GameTooltip:AddLine(PC:L("STONE_EMPTY"), C.RED[1], C.RED[2], C.RED[3], true)
+            end
+
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(PC:L("SLOT_CLICK_APPLY", handName), C.VENOM[1], C.VENOM[2], C.VENOM[3])
+            GameTooltip:AddLine(PC:L("STONE_WHEEL_CYCLE"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+            GameTooltip:Show()
+        end
+
+        btn:SetScript("OnEnter", function(self)
+            self:RefreshTooltip()
+        end)
+
+        btn:SetScript("OnLeave", function()
+            GameTooltip:Hide()
+        end)
+
+        UI.stoneSlots[slotKey] = btn
+        PC.Apply:RegisterStoneButton(slotKey, btn)
+    end
+
+    CreateMinimalStoneSlot("mh", 33)
+    CreateMinimalStoneSlot("oh", 85)
 
     self.hud = hud
+    self:UpdateHUDLayout()
+end
+
+-- Resize floating mini-bar cleanly depending on whether sharpening stones are shown
+function UI:UpdateHUDLayout()
+    if not self.hud or InCombatLockdown() then
+        return
+    end
+    local showStones = not (PC.db and PC.db.showStones == false)
+    local h = showStones and MINI_HEIGHT_STONES or MINI_HEIGHT
+    self.hud:SetSize(MINI_WIDTH, h)
+    if self.miniHandle then
+        self.miniHandle:SetHeight(h - 8)
+    end
+    if self.stoneSlots then
+        for _, slotKey in ipairs({ "mh", "oh" }) do
+            local sbtn = self.stoneSlots[slotKey]
+            if sbtn then
+                if showStones then
+                    sbtn:Show()
+                else
+                    sbtn:Hide()
+                end
+            end
+        end
+    end
 end
 
 -- Update the 2 minimalist MH / OH slot buttons (icon, border status, bag count, timer/charges)
@@ -365,10 +497,16 @@ function UI:UpdateWeaponIndicators()
                 btn.icon:SetTexture(familyData and familyData.icon or 132273)
             end
 
-            -- Check whether the weapon's active poison matches the currently selected poison on this slot
-            local isMatchingPoison = st.hasEnchant and st.poison and (st.poison.family == assignedFam)
-            local isDifferentPoison = st.hasEnchant and (not isMatchingPoison)
+            -- Track Poison (top row) and Sharpening Stone (bottom row) independently!
+            -- Supports stacked Poison + Sharpening Stone on WoW Forever as well as Classic Era.
+            local sbtn = self.stoneSlots and self.stoneSlots[slotKey]
+            local selectedStone = sbtn and (sbtn.stoneInfo or PC.Apply:GetSlotStone(slotKey)) or nil
+            local stoneCount = sbtn and (sbtn.stoneCount or 0) or 0
 
+            local isMatchingPoison = st.hasEnchant and st.poison and (st.poison.family == assignedFam)
+            local isOnlyStone = st.hasEnchant and (not st.poison) and st.hasStone
+
+            -- Top row: Poison slot visual & timer
             if isMatchingPoison then
                 btn.timerText:SetText(st.shortText or st.displayText)
                 btn.icon:SetDesaturated(false)
@@ -380,19 +518,54 @@ function UI:UpdateWeaponIndicators()
                     SetColor(btn.timerText, C.TOXIC)
                     SetBorderColor(btn, C.VENOM)
                 end
-            elseif isDifferentPoison then
-                -- Weapon has a different poison/enchant active than the one selected via mouse wheel
+            elseif st.hasEnchant and not isOnlyStone then
+                -- Different poison or other enchant active than the selected poison
                 btn.timerText:SetText(PC:L("POISON_OTHER"))
                 btn.icon:SetDesaturated(total == 0)
                 btn.icon:SetAlpha(total == 0 and 0.45 or 0.82)
                 SetColor(btn.timerText, C.AMBER)
                 SetBorderColor(btn, C.AMBER)
             else
-                btn.timerText:SetText(st.shortText or st.displayText)
+                -- No poison active on this weapon
+                btn.timerText:SetText(PC:L("POISON_NONE"))
                 btn.icon:SetDesaturated(total == 0)
                 btn.icon:SetAlpha(total == 0 and 0.45 or 0.78)
                 SetColor(btn.timerText, C.RED)
                 SetBorderColor(btn, C.RED)
+            end
+
+            -- Bottom row: Independent Sharpening Stone visual & remaining time
+            if sbtn and selectedStone then
+                sbtn.icon:SetTexture(PC.Data:GetItemIcon(selectedStone.itemID, selectedStone.icon))
+
+                local isMatchingStone = st.hasStone and ((not st.stone) or (st.stone.itemID == selectedStone.itemID))
+
+                if isMatchingStone then
+                    sbtn.icon:SetDesaturated(false)
+                    sbtn.icon:SetAlpha(1.0)
+                    sbtn.timeText:SetText(st.stoneText or "0m")
+                    if st.stoneStatus == "warn" then
+                        SetColor(sbtn.timeText, C.AMBER)
+                        SetBorderColor(sbtn, C.AMBER)
+                    else
+                        SetColor(sbtn.timeText, C.TOXIC)
+                        SetBorderColor(sbtn, C.VENOM)
+                    end
+                elseif st.hasStone then
+                    -- Different sharpening stone active than the one scrolled to
+                    sbtn.icon:SetDesaturated(stoneCount == 0)
+                    sbtn.icon:SetAlpha(stoneCount == 0 and 0.40 or 0.85)
+                    sbtn.timeText:SetText("0m")
+                    SetColor(sbtn.timeText, C.AMBER)
+                    SetBorderColor(sbtn, C.AMBER)
+                else
+                    -- No sharpening stone active on this hand -> clear visual red alert!
+                    sbtn.icon:SetDesaturated(stoneCount == 0)
+                    sbtn.icon:SetAlpha(stoneCount == 0 and 0.40 or 0.82)
+                    sbtn.timeText:SetText("0m")
+                    SetColor(sbtn.timeText, C.RED)
+                    SetBorderColor(sbtn, C.RED)
+                end
             end
         end
     end
@@ -799,10 +972,16 @@ function UI:CreateStockDrawer()
     showBarRow:SetPoint("TOPLEFT", autoBuyRow, "BOTTOMLEFT", 0, -2)
     self.showBarRow = showBarRow
 
+    local showStonesRow = CreateDarkCheckbox(panel, INNER_WIDTH, PC:L("STOCK_STONES_LABEL"), function()
+        PC:ToggleShowStones()
+    end, "STOCK_STONES_TIP")
+    showStonesRow:SetPoint("TOPLEFT", showBarRow, "BOTTOMLEFT", 0, -2)
+    self.showStonesRow = showStonesRow
+
     local lockRow = CreateDarkCheckbox(panel, INNER_WIDTH, PC:L("STOCK_LOCK_LABEL"), function()
         PC:ToggleHUDLock()
     end, "STOCK_LOCK_TIP")
-    lockRow:SetPoint("TOPLEFT", showBarRow, "BOTTOMLEFT", 0, -2)
+    lockRow:SetPoint("TOPLEFT", showStonesRow, "BOTTOMLEFT", 0, -2)
     self.lockRow = lockRow
 
     -- Footer Action Buttons (Buy Reagents & Craft (X))
@@ -1026,6 +1205,7 @@ function UI:UpdateStockDrawer()
     -- Checkboxes
     self.autoBuyRow:SetCheckedVisual(PC.db and PC.db.autoBuy)
     self.showBarRow:SetCheckedVisual(self.hud and self.hud:IsShown())
+    self.showStonesRow:SetCheckedVisual(not (PC.db and PC.db.showStones == false))
     self.lockRow:SetCheckedVisual(PC.db and PC.db.hudLocked)
 
     -- Buy Reagents button state
@@ -1058,7 +1238,7 @@ function UI:UpdateStockDrawer()
     end
 
     -- Resize config window tightly around dynamic contents
-    local totalHeight = math.abs(self.reagentPanelTopY) + reagentPanelHeight + 6 + 20 + 2 + 20 + 2 + 20 + 6 + 26 + PAD
+    local totalHeight = math.abs(self.reagentPanelTopY) + reagentPanelHeight + 6 + 20 + 2 + 20 + 2 + 20 + 2 + 20 + 6 + 26 + PAD
     self.stockDrawer:SetHeight(totalHeight)
 end
 
@@ -1256,6 +1436,9 @@ function UI:RefreshLocale()
     end
     if self.showBarRow then
         self.showBarRow.label:SetText(PC:L("STOCK_SHOWBAR_LABEL"))
+    end
+    if self.showStonesRow then
+        self.showStonesRow.label:SetText(PC:L("STOCK_STONES_LABEL"))
     end
     if self.lockRow then
         self.lockRow.label:SetText(PC:L("STOCK_LOCK_LABEL"))

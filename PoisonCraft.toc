@@ -1,4 +1,4 @@
-## Interface: 16001, 16002, 16000, 11510, 11509, 11508, 11507, 11506, 11505, 20506, 20505
+## Interface: 16001, 11509, 11508, 11507, 11506, 11505, 20505
 ## Title: PoisonCraft
 ## Notes: One-click Rogue poison application and smart vendor restocking (EN/FR)
 ## Author: Robin

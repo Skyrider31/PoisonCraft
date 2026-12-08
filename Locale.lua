@@ -20,6 +20,13 @@ local LOCALES = {
         SLOT_ASSIGNED          = "Poison assigné : %s",
         SLOT_CLICK_APPLY       = "Clic Gauche : Appliquer sur %s",
         SLOT_WHEEL_CYCLE       = "Molette : Changer de poison",
+        STONE_TITLE            = "Pierre à aiguiser (%s)",
+        STONE_ASSIGNED         = "Pierre sélectionnée : %s",
+        STONE_STOCK            = "En sac : %d",
+        STONE_EMPTY            = "Aucune pierre de ce type dans vos sacs.",
+        STONE_WHEEL_CYCLE      = "Molette : Changer de pierre à aiguiser",
+        STOCK_STONES_LABEL     = "Afficher les pierres à aiguiser",
+        STOCK_STONES_TIP       = "Affiche les boutons compacts de pierres à aiguiser sous MD / MG.",
         SECTION_WEAPONS        = "Poisons de la mini-barre (MD / MG)",
         SECTION_QUOTAS         = "Quotas & Achat automatique",
         STOCK_SHOWBAR_LABEL    = "Afficher la mini-barre MD / MG",
@@ -121,6 +128,15 @@ local LOCALES = {
         REAGENT_8923           = "Essence d'agonie",
         REAGENT_5173           = "Feuille de sauge",
         REAGENT_5140           = "Poudre éclipsante",
+
+        -- Fallback sharpening stone names (while item cache loads)
+        STONE_18262            = "Pierre à aiguiser élémentaire",
+        STONE_23122            = "Pierre à aiguiser consacrée",
+        STONE_12404            = "Pierre à aiguiser dense",
+        STONE_7964             = "Pierre à aiguiser solide",
+        STONE_2871             = "Pierre à aiguiser lourde",
+        STONE_2863             = "Pierre à aiguiser grossière",
+        STONE_2862             = "Pierre à aiguiser brute",
     },
 
     en = {
@@ -139,6 +155,13 @@ local LOCALES = {
         SLOT_ASSIGNED          = "Assigned poison: %s",
         SLOT_CLICK_APPLY       = "Left-Click: Apply to %s",
         SLOT_WHEEL_CYCLE       = "Mouse wheel: Cycle poison",
+        STONE_TITLE            = "Sharpening Stone (%s)",
+        STONE_ASSIGNED         = "Selected stone: %s",
+        STONE_STOCK            = "In bags: %d",
+        STONE_EMPTY            = "None of this stone in your bags.",
+        STONE_WHEEL_CYCLE      = "Mouse wheel: Cycle sharpening stone",
+        STOCK_STONES_LABEL     = "Show sharpening stones",
+        STOCK_STONES_TIP       = "Shows compact sharpening stone buttons underneath MH / OH.",
         SECTION_WEAPONS        = "Mini-Bar Poisons (MH / OH)",
         SECTION_QUOTAS         = "Quotas & Auto-Restock",
         STOCK_SHOWBAR_LABEL    = "Show MH / OH mini-bar",
@@ -240,6 +263,15 @@ local LOCALES = {
         REAGENT_8923           = "Essence of Agony",
         REAGENT_5173           = "Deathweed",
         REAGENT_5140           = "Flash Powder",
+
+        -- Fallback sharpening stone names (while item cache loads)
+        STONE_18262            = "Elemental Sharpening Stone",
+        STONE_23122            = "Consecrated Sharpening Stone",
+        STONE_12404            = "Dense Sharpening Stone",
+        STONE_7964             = "Solid Sharpening Stone",
+        STONE_2871             = "Heavy Sharpening Stone",
+        STONE_2863             = "Coarse Sharpening Stone",
+        STONE_2862             = "Rough Sharpening Stone",
     },
 }
 

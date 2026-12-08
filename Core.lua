@@ -41,6 +41,7 @@ PC.Defaults = {
         autoBuy = true,
         hudShown = true,
         hudLocked = false,
+        showStones = true,
         configOpen = false,
         hudPos = {
             point = "CENTER",
@@ -68,6 +69,10 @@ PC.Defaults = {
         slotPoison = {
             mh = "instant",
             oh = "deadly",
+        },
+        slotStone = {
+            mh = nil, -- auto-picks best sharpening stone in bags until scrolled
+            oh = nil,
         },
         learnedRecipes = {},
     },
@@ -206,6 +211,32 @@ function PC:ToggleAutoBuy(forceValue)
 
     local stateKey = self.db.autoBuy and "MSG_AUTOBUY_ON" or "MSG_AUTOBUY_OFF"
     self:Print(self:L(stateKey))
+end
+
+-- Toggle sharpening stones row on the floating mini-bar
+function PC:ToggleShowStones(forceValue)
+    if not self.db then
+        return
+    end
+    if InCombatLockdown() then
+        self:Print(self:L("MSG_IN_COMBAT"))
+        return
+    end
+
+    if forceValue ~= nil then
+        self.db.showStones = forceValue and true or false
+    else
+        self.db.showStones = not self.db.showStones
+    end
+
+    if self.UI then
+        if self.UI.UpdateHUDLayout then
+            self.UI:UpdateHUDLayout()
+        end
+        if self.UI.UpdateStockDrawer then
+            self.UI:UpdateStockDrawer()
+        end
+    end
 end
 
 -- Toggle mini-bar lock

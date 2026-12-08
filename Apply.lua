@@ -7,6 +7,7 @@ local Apply = {}
 PC.Apply = Apply
 
 Apply.slotButtons = {}
+Apply.stoneButtons = {}
 Apply.pendingSecureUpdate = false
 Apply.itemRefreshScheduled = false
 
@@ -19,7 +20,13 @@ Apply.weaponState = {
         charges = 0,
         enchantID = nil,
         poison = nil,
-        status = "none", -- "ok", "warn", "none"
+        stone = nil,
+        stoneLabel = nil,
+        hasStone = false,
+        stoneSeconds = 0,
+        stoneStatus = "none", -- "ok", "warn", "none"
+        stoneText = "0m",
+        status = "none",      -- "ok", "warn", "none"
         displayText = "",
         shortText = "",
         icon = nil,
@@ -32,6 +39,12 @@ Apply.weaponState = {
         charges = 0,
         enchantID = nil,
         poison = nil,
+        stone = nil,
+        stoneLabel = nil,
+        hasStone = false,
+        stoneSeconds = 0,
+        stoneStatus = "none",
+        stoneText = "0m",
         status = "none",
         displayText = "",
         shortText = "",
@@ -221,9 +234,121 @@ function Apply:UpdateSlotButton(slotKey)
     end
 end
 
+-- Per-character assigned sharpening stone for MH / OH (auto-picks best in bags if unset)
+function Apply:GetSlotStone(slotKey)
+    if PC.charDB and PC.charDB.slotStone and PC.charDB.slotStone[slotKey] then
+        local savedID = PC.charDB.slotStone[slotKey]
+        local info = PC.Data.StoneByItemID[savedID]
+        if info then
+            return info
+        end
+    end
+    local bestInBag = PC.Data:GetBestBagStone()
+    if bestInBag then
+        return bestInBag
+    end
+    return PC.Data.SharpeningStones[1]
+end
+
+-- Called from OnAttributeChanged("pc_idx") on stone buttons — 100% safe IN COMBAT
+function Apply:OnStoneIndexChanged(slotKey, idx)
+    local stoneInfo = PC.Data.SharpeningStones[idx]
+    if not stoneInfo then
+        return
+    end
+
+    if PC.charDB then
+        PC.charDB.slotStone = PC.charDB.slotStone or {}
+        PC.charDB.slotStone[slotKey] = stoneInfo.itemID
+    end
+
+    local btn = self.stoneButtons[slotKey]
+    if btn then
+        btn.stoneInfo = stoneInfo
+        btn.stoneCount = PC.GetItemCount(stoneInfo.itemID, false, false) or 0
+    end
+
+    if PC.UI and PC.UI.UpdateWeaponIndicators then
+        PC.UI:UpdateWeaponIndicators()
+    end
+    if btn and GameTooltip:IsOwned(btn) and btn.RefreshTooltip then
+        btn:RefreshTooltip()
+    end
+end
+
+-- Register a compact 1-click SecureActionButton + SecureHandlerMouseWheel for Sharpening Stones
+function Apply:RegisterStoneButton(slotKey, button)
+    self.stoneButtons[slotKey] = button
+    button.slotKey = slotKey
+    button.invSlot = (slotKey == "mh") and 16 or 17
+    button:RegisterForClicks("LeftButtonUp")
+
+    button:HookScript("OnAttributeChanged", function(self, name, value)
+        if name == "pc_idx" and type(value) == "number" then
+            Apply:OnStoneIndexChanged(self.slotKey, value)
+        end
+    end)
+
+    if not InCombatLockdown() then
+        button:SetAttribute("useOnKeyDown", false)
+        button:SetAttribute("_onmousewheel", SECURE_MOUSEWHEEL_SNIPPET)
+    else
+        self.pendingSecureUpdate = true
+    end
+
+    self:UpdateStoneButton(slotKey)
+end
+
+-- Pre-populate all sharpening stone macros out of combat so mouse-wheel switching works IN COMBAT!
+function Apply:UpdateStoneButton(slotKey)
+    local btn = self.stoneButtons[slotKey]
+    if not btn then
+        return
+    end
+
+    local stoneInfo = self:GetSlotStone(slotKey)
+    local stoneCount = PC.GetItemCount(stoneInfo.itemID, false, false) or 0
+    btn.stoneInfo = stoneInfo
+    btn.stoneCount = stoneCount
+
+    if not InCombatLockdown() then
+        local stones = PC.Data.SharpeningStones
+        btn:SetAttribute("type", "macro")
+        btn:SetAttribute("useOnKeyDown", false)
+        btn:SetAttribute("_onmousewheel", SECURE_MOUSEWHEEL_SNIPPET)
+        btn:SetAttribute("pc_count", #stones)
+
+        local activeMacro = ""
+        for idx, stInfo in ipairs(stones) do
+            local count = PC.GetItemCount(stInfo.itemID, false, false) or 0
+            local macro = ""
+            if count > 0 then
+                local localizedName = PC.GetItemInfo(stInfo.itemID)
+                local useTarget = (localizedName and localizedName ~= "") and localizedName or ("item:" .. stInfo.itemID)
+                macro = "/use " .. useTarget .. "\n/use " .. tostring(btn.invSlot) .. "\n/click StaticPopup1Button1"
+            end
+            btn:SetAttribute("pc_macro_" .. idx, macro)
+            if idx == stoneInfo.index then
+                activeMacro = macro
+            end
+        end
+
+        btn:SetAttribute("pc_idx", stoneInfo.index)
+        btn:SetAttribute("macrotext1", activeMacro)
+    else
+        self.pendingSecureUpdate = true
+    end
+
+    if PC.UI and PC.UI.UpdateWeaponIndicators then
+        PC.UI:UpdateWeaponIndicators()
+    end
+end
+
 function Apply:UpdateAllButtons()
     self:UpdateSlotButton("mh")
     self:UpdateSlotButton("oh")
+    self:UpdateStoneButton("mh")
+    self:UpdateStoneButton("oh")
     if not InCombatLockdown() then
         self.pendingSecureUpdate = false
     end
@@ -232,7 +357,90 @@ function Apply:UpdateAllButtons()
     end
 end
 
--- Poll GetWeaponEnchantInfo() and compute MH / OH poison state
+-- Parse stacked sharpening stone from weapon tooltip (WoW Forever stacks stones + poisons!)
+local function ParseDurationSeconds(text)
+    local h = string.match(text, "%((%d+)%s*h")
+    if h then
+        return tonumber(h) * 3600
+    end
+    local m = string.match(text, "%((%d+)%s*min") or string.match(text, "%((%d+)%s*m%)")
+    if m then
+        return tonumber(m) * 60
+    end
+    local s = string.match(text, "%((%d+)%s*sec") or string.match(text, "%((%d+)%s*s%)")
+    if s then
+        return tonumber(s)
+    end
+    return nil
+end
+
+local function MatchStoneFromLine(text)
+    local lower = string.lower(text)
+    -- Skip poison lines (e.g. "Poison instantané VI (18 min) (250 charges)")
+    if string.find(lower, "poison", 1, true) then
+        return nil, false
+    end
+
+    local isSharpened = string.find(lower, "aiguis", 1, true) or string.find(lower, "sharpen", 1, true)
+    if isSharpened then
+        if string.find(lower, "élémentaire", 1, true) or string.find(lower, "elemental", 1, true) then
+            return PC.Data.StoneByItemID[18262], true
+        elseif string.find(lower, "consacr", 1, true) or string.find(lower, "consecrat", 1, true) then
+            return PC.Data.StoneByItemID[23122], true
+        elseif string.find(text, "+8", 1, true) then
+            return PC.Data.StoneByItemID[12404], true
+        elseif string.find(text, "+6", 1, true) then
+            return PC.Data.StoneByItemID[7964], true
+        elseif string.find(text, "+4", 1, true) then
+            return PC.Data.StoneByItemID[2871], true
+        elseif string.find(text, "+3", 1, true) then
+            return PC.Data.StoneByItemID[2863], true
+        elseif string.find(text, "+2", 1, true) then
+            return PC.Data.StoneByItemID[2862], true
+        end
+        return nil, true
+    end
+
+    if string.find(lower, "consacr", 1, true) or string.find(lower, "consecrat", 1, true)
+        or (string.find(lower, "morts%-vivants") and string.find(text, "100", 1, true))
+        or (string.find(lower, "undead", 1, true) and string.find(text, "100", 1, true)) then
+        return PC.Data.StoneByItemID[23122], true
+    end
+
+    if (string.find(lower, "critique", 1, true) or string.find(lower, "critical", 1, true))
+        and string.find(text, "2%%") then
+        return PC.Data.StoneByItemID[18262], true
+    end
+
+    return nil, false
+end
+
+local function ScanStackedStoneFromTooltip(slot)
+    if not (C_TooltipInfo and C_TooltipInfo.GetInventoryItem) then
+        return nil, nil, nil
+    end
+    local data = C_TooltipInfo.GetInventoryItem("player", slot)
+    if not (data and data.lines) then
+        return nil, nil, nil
+    end
+
+    for _, line in ipairs(data.lines) do
+        local text = line.leftText
+        if text and string.find(text, "(", 1, true) then
+            local sec = ParseDurationSeconds(text)
+            if sec and sec > 0 then
+                local stoneInfo, isStone = MatchStoneFromLine(text)
+                if isStone then
+                    local cleanLabel = string.match(text, "^(.-)%s*%(") or text
+                    return stoneInfo, sec, cleanLabel
+                end
+            end
+        end
+    end
+    return nil, nil, nil
+end
+
+-- Poll GetWeaponEnchantInfo() + weapon tooltip (for stacked WoW Forever sharpening stones)
 local function UpdateSingleWeapon(state, hasEnchant, expirationMs, charges, enchantID)
     local slot = state.slot
     local equippedID = GetInventoryItemID("player", slot)
@@ -241,14 +449,31 @@ local function UpdateSingleWeapon(state, hasEnchant, expirationMs, charges, ench
     state.enchantID = enchantID
     state.charges = charges or 0
 
+    -- Reset stone state before scanning
+    state.hasStone = false
+    state.stone = nil
+    state.stoneLabel = nil
+    state.stoneSeconds = 0
+    state.stoneStatus = "none"
+    state.stoneText = "0m"
+
     if hasEnchant then
         local seconds = (expirationMs or 0) / 1000
         state.seconds = seconds
         local poisonInfo = enchantID and PC.Data.EnchantToPoison[enchantID] or nil
+        local stoneInfo = (not poisonInfo) and enchantID and PC.Data.EnchantToStone[enchantID] or nil
         state.poison = poisonInfo
 
         if poisonInfo then
             state.icon = PC.Data:GetItemIcon(poisonInfo.itemID, poisonInfo.icon)
+        elseif stoneInfo then
+            state.icon = PC.Data:GetItemIcon(stoneInfo.itemID, stoneInfo.icon)
+            state.hasStone = true
+            state.stone = stoneInfo
+            state.stoneLabel = PC.Data:GetItemDisplayName(stoneInfo.itemID)
+            state.stoneSeconds = seconds
+            state.stoneText = FormatRemainingTime(seconds)
+            state.stoneStatus = (seconds <= WARN_SECONDS) and "warn" or "ok"
         else
             state.icon = GetInventoryItemTexture("player", slot) or 136242
         end
@@ -272,6 +497,19 @@ local function UpdateSingleWeapon(state, hasEnchant, expirationMs, charges, ench
         state.displayText = PC:L("POISON_NONE")
         state.shortText = PC:L("POISON_NONE")
         state.status = "none"
+    end
+
+    -- Also scan weapon tooltip for a stacked sharpening stone (WoW Forever allows Poison + Stone together!)
+    if state.hasWeapon and not state.hasStone then
+        local ttStone, ttSec, ttLabel = ScanStackedStoneFromTooltip(slot)
+        if ttSec and ttSec > 0 then
+            state.hasStone = true
+            state.stone = ttStone
+            state.stoneLabel = (ttStone and PC.Data:GetItemDisplayName(ttStone.itemID)) or ttLabel
+            state.stoneSeconds = ttSec
+            state.stoneText = FormatRemainingTime(ttSec)
+            state.stoneStatus = (ttSec <= WARN_SECONDS) and "warn" or "ok"
+        end
     end
 end
 

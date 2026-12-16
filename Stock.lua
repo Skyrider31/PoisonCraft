@@ -11,6 +11,10 @@ Stock.vendorItems = {}
 Stock.didAutoBuyThisVisit = false
 Stock.openedUIThisVisit = false
 Stock.autoBuyScheduled = false
+Stock.vendorVisitID = 0
+Stock.lastAutoBuyTime = 0
+Stock.inFlightPurchases = {}
+Stock.inFlightClearAt = 0
 Stock.openSkillIndexByItemID = {}
 Stock.craftButton = nil
 Stock.pendingCraftAttrUpdate = false
@@ -64,9 +68,12 @@ function Stock:IsPoisonsWindowOpen()
     end
 
     if C_TradeSkillUI and C_TradeSkillUI.IsTradeSkillReady and C_TradeSkillUI.IsTradeSkillReady() then
-        local info = (C_TradeSkillUI.GetChildProfessionInfo and C_TradeSkillUI.GetChildProfessionInfo())
-            or (C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo())
-        if info and info.professionName == poisonsName then
+        local childInfo = C_TradeSkillUI.GetChildProfessionInfo and C_TradeSkillUI.GetChildProfessionInfo()
+        if childInfo and childInfo.professionName and childInfo.professionName == poisonsName then
+            return true
+        end
+        local baseInfo = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
+        if baseInfo and baseInfo.professionName and baseInfo.professionName == poisonsName then
             return true
         end
     end
@@ -143,14 +150,16 @@ function Stock:ScanTradeSkill(announceNew)
                     local reagents = {}
                     if schematic.reagentSlotSchematics then
                         for _, slot in ipairs(schematic.reagentSlotSchematics) do
-                            local firstReagent = slot.reagents and slot.reagents[1]
-                            local rID = firstReagent and firstReagent.itemID
-                            local rCount = slot.quantityRequired
-                            if rID and rCount and rCount > 0 then
-                                table.insert(reagents, {
-                                    itemID = rID,
-                                    count = rCount,
-                                })
+                            if slot.required ~= false then
+                                local firstReagent = slot.reagents and slot.reagents[1]
+                                local rID = firstReagent and firstReagent.itemID
+                                local rCount = slot.quantityRequired
+                                if rID and rCount and rCount > 0 then
+                                    table.insert(reagents, {
+                                        itemID = rID,
+                                        count = rCount,
+                                    })
+                                end
                             end
                         end
                     end
@@ -252,8 +261,13 @@ function Stock:CalculateNeeds()
         end
     end
 
+    if self.inFlightClearAt > 0 and GetTime() >= self.inFlightClearAt then
+        wipe(self.inFlightPurchases)
+        self.inFlightClearAt = 0
+    end
+
     for reagentID, rawNeeded in pairs(rawReagentsNeeded) do
-        local have = PC.GetItemCount(reagentID, false, false) or 0
+        local have = (PC.GetItemCount(reagentID, false, false) or 0) + (self.inFlightPurchases[reagentID] or 0)
         local buyQty = math.max(0, rawNeeded - have)
         if buyQty > 0 then
             toBuy[reagentID] = buyQty
@@ -273,10 +287,11 @@ function Stock:CalculateNeeds()
     for _, key in ipairs(PC.Data.DirectRestockOrder) do
         local item = PC.Data.DirectRestockItems[key]
         if item then
-            local have = PC.GetItemCount(item.itemID, false, false) or 0
+            local bagHave = PC.GetItemCount(item.itemID, false, false) or 0
+            local have = bagHave + (self.inFlightPurchases[item.itemID] or 0)
             local target = self:GetTarget(key)
             local missing = math.max(0, target - have)
-            directCounts[key] = have
+            directCounts[key] = bagHave
             directMissing[key] = missing
 
             if missing > 0 then
@@ -357,6 +372,10 @@ function Stock:BuyMissingReagents(isManual)
         return 0
     end
 
+    if not isManual and (GetTime() - (self.lastAutoBuyTime or 0)) < 1.5 then
+        return 0
+    end
+
     if not self:ScanMerchant() then
         return 0
     end
@@ -419,6 +438,8 @@ function Stock:BuyMissingReagents(isManual)
 
             if purchasedThisItem > 0 then
                 totalBoughtCount = totalBoughtCount + purchasedThisItem
+                self.inFlightPurchases[entry.itemID] = (self.inFlightPurchases[entry.itemID] or 0) + purchasedThisItem
+                self.inFlightClearAt = GetTime() + 2.0
                 local itemName = PC.Data:GetItemDisplayName(entry.itemID)
                 table.insert(
                     boughtParts,
@@ -433,6 +454,9 @@ function Stock:BuyMissingReagents(isManual)
     end
 
     if #boughtParts > 0 then
+        if not isManual then
+            self.lastAutoBuyTime = GetTime()
+        end
         PC:Print(PC:L("MSG_BOUGHT_SUMMARY", table.concat(boughtParts, ", ")))
     elseif isManual and not outOfMoney then
         PC:Print(PC:L("MSG_NOTHING_TO_BUY"))
@@ -607,7 +631,10 @@ function Stock:Init()
         end
     end)
 
-    local function TryAutoBuy(attempt)
+    local function TryAutoBuy(visitID, attempt)
+        if visitID ~= self.vendorVisitID then
+            return
+        end
         if not (MerchantFrame and MerchantFrame:IsShown()) then
             return
         end
@@ -619,7 +646,7 @@ function Stock:Init()
         if not isVendor then
             if attempt < 3 then
                 C_Timer.After(0.35, function()
-                    TryAutoBuy(attempt + 1)
+                    TryAutoBuy(visitID, attempt + 1)
                 end)
             end
             return
@@ -637,12 +664,15 @@ function Stock:Init()
         elseif attempt < 3 then
             -- Vendor inventory links/slots may still be populating; retry briefly
             C_Timer.After(0.45, function()
-                TryAutoBuy(attempt + 1)
+                TryAutoBuy(visitID, attempt + 1)
             end)
         end
     end
 
-    local function HandlePoisonVendorOpen()
+    local function HandlePoisonVendorOpen(visitID)
+        if visitID and visitID ~= self.vendorVisitID then
+            return
+        end
         if not (MerchantFrame and MerchantFrame:IsShown()) then
             return
         end
@@ -664,27 +694,40 @@ function Stock:Init()
         end
 
         if PC.db and PC.db.autoBuy and not self.didAutoBuyThisVisit and not self.autoBuyScheduled then
+            local currentVisit = self.vendorVisitID
             self.autoBuyScheduled = true
             C_Timer.After(0.35, function()
                 self.autoBuyScheduled = false
-                TryAutoBuy(1)
+                TryAutoBuy(currentVisit, 1)
             end)
         end
     end
 
+    PC:RegisterEventHandler("BAG_UPDATE_DELAYED", function()
+        if self.inFlightClearAt > 0 then
+            wipe(self.inFlightPurchases)
+            self.inFlightClearAt = 0
+        end
+    end)
+
     PC:RegisterEventHandler("MERCHANT_SHOW", function()
+        self.vendorVisitID = (self.vendorVisitID or 0) + 1
+        local visitID = self.vendorVisitID
         self.didAutoBuyThisVisit = false
         self.openedUIThisVisit = false
         self.autoBuyScheduled = false
-        HandlePoisonVendorOpen()
-        C_Timer.After(0.20, HandlePoisonVendorOpen)
+        HandlePoisonVendorOpen(visitID)
+        C_Timer.After(0.20, function()
+            HandlePoisonVendorOpen(visitID)
+        end)
     end)
 
     PC:RegisterEventHandler("MERCHANT_UPDATE", function()
-        HandlePoisonVendorOpen()
+        HandlePoisonVendorOpen(self.vendorVisitID)
     end)
 
     PC:RegisterEventHandler("MERCHANT_CLOSED", function()
+        self.vendorVisitID = (self.vendorVisitID or 0) + 1
         self.atPoisonVendor = false
         self.didAutoBuyThisVisit = false
         self.openedUIThisVisit = false

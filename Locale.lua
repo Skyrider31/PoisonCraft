@@ -33,6 +33,8 @@ local LOCALES = {
         STOCK_SHOWBAR_TIP      = "Affiche ou masque la barre flottante minimaliste Main Droite / Main Gauche.",
         STOCK_LOCK_LABEL       = "Verrouiller la mini-barre",
         STOCK_LOCK_TIP         = "Empêche de déplacer accidentellement la mini-barre MD/MG.",
+        STOCK_SCALE_LABEL      = "Échelle mini-barre",
+        STOCK_SCALE_TIP        = "Ajuste la taille de la mini-barre MD/MG (50% - 200%).\nCurseur, +/- ou molette (Maj : 1%).\nClic droit pour réinitialiser à 100%.",
         ASSIGN_TIP             = "Clic : Assigner à %s",
 
         -- Weapon indicators
@@ -98,7 +100,9 @@ local LOCALES = {
         MSG_AUTOBUY_OFF        = "Achat automatique chez le vendeur : |cFFF59E0BDÉSACTIVÉ|r.",
         MSG_LOCK_ON            = "Mini-barre MD/MG : |cFFB4FF1EVERROUILLÉE|r.",
         MSG_LOCK_OFF           = "Mini-barre MD/MG : |cFFF59E0BDÉVERROUILLÉE|r (déplaçable).",
-        MSG_POS_RESET          = "Positions de la mini-barre, de la config et de la minicarte réinitialisées.",
+        MSG_SCALE_CHANGED      = "Échelle de la mini-barre réglée à |cFFB4FF1E%d%%|r.",
+        MSG_SCALE_CURRENT      = "Échelle actuelle de la mini-barre : |cFFB4FF1E%d%%|r (utilisez /pc scale 50-200 ou reset).",
+        MSG_POS_RESET          = "Positions et échelle de la mini-barre, config et minicarte réinitialisées.",
         MSG_BOUGHT_SUMMARY     = "Restock acheté : %s",
         MSG_NOTHING_TO_BUY     = "Aucun composant manquant à acheter chez ce vendeur.",
         MSG_NOT_ENOUGH_MONEY   = "|cFFF59E0BFonds insuffisants pour terminer l'achat des composants.|r",
@@ -108,12 +112,14 @@ local LOCALES = {
         MSG_CRAFT_NEED_MATS    = "|cFFF59E0BComposants insuffisants en sac pour fabriquer les poisons manquants.|r",
         MSG_IN_COMBAT          = "|cFFF59E0BImpossible de modifier les boutons sécurisés en combat.|r",
         ERR_INVALID_LANG       = "|cFFEF4444Langue invalide. Utilisez /pc lang fr ou /pc lang en.|r",
+        ERR_INVALID_SCALE      = "|cFFEF4444Échelle invalide. Utilisez /pc scale [50-200] (ex : /pc scale 120 ou 1.2) ou /pc scale reset.|r",
 
         -- Help
         HELP_HEADER            = "Commandes disponibles :",
         HELP_TOGGLE            = "Afficher / masquer la mini-barre MD/MG",
         HELP_STOCK             = "Ouvrir / fermer la fenêtre Paramètres & Achats",
         HELP_LOCK              = "Verrouiller / déverrouiller la mini-barre MD/MG",
+        HELP_SCALE             = "Modifier l'échelle de la mini-barre (50% - 200%)",
         HELP_AUTOBUY           = "Activer / désactiver l'achat automatique vendeur",
         HELP_LANG              = "Basculer entre Français et Anglais",
         HELP_RESET             = "Réinitialiser les positions",
@@ -168,6 +174,8 @@ local LOCALES = {
         STOCK_SHOWBAR_TIP      = "Shows or hides the minimalist floating Main Hand / Off-Hand poison bar.",
         STOCK_LOCK_LABEL       = "Lock mini-bar position",
         STOCK_LOCK_TIP         = "Prevents accidentally dragging the MH/OH mini-bar.",
+        STOCK_SCALE_LABEL      = "Mini-bar scale",
+        STOCK_SCALE_TIP        = "Adjusts the MH/OH mini-bar size (50% - 200%).\nDrag slider, use +/- or mouse wheel (Shift: 1%).\nRight-click to reset to 100%.",
         ASSIGN_TIP             = "Click: Assign to %s",
 
         -- Weapon indicators
@@ -233,7 +241,9 @@ local LOCALES = {
         MSG_AUTOBUY_OFF        = "Auto-buy at vendor: |cFFF59E0BDISABLED|r.",
         MSG_LOCK_ON            = "MH/OH mini-bar: |cFFB4FF1ELOCKED|r.",
         MSG_LOCK_OFF           = "MH/OH mini-bar: |cFFF59E0BUNLOCKED|r (draggable).",
-        MSG_POS_RESET          = "Mini-bar, config window, and minimap button positions reset.",
+        MSG_SCALE_CHANGED      = "Mini-bar scale set to |cFFB4FF1E%d%%|r.",
+        MSG_SCALE_CURRENT      = "Current mini-bar scale: |cFFB4FF1E%d%%|r (use /pc scale 50-200 or reset).",
+        MSG_POS_RESET          = "Mini-bar scale and all window/minimap positions reset.",
         MSG_BOUGHT_SUMMARY     = "Restock purchased: %s",
         MSG_NOTHING_TO_BUY     = "No missing reagents to buy from this vendor.",
         MSG_NOT_ENOUGH_MONEY   = "|cFFF59E0BNot enough money to finish buying reagents.|r",
@@ -243,12 +253,14 @@ local LOCALES = {
         MSG_CRAFT_NEED_MATS    = "|cFFF59E0BNot enough reagents in bags to craft missing poisons.|r",
         MSG_IN_COMBAT          = "|cFFF59E0BCannot update secure buttons during combat.|r",
         ERR_INVALID_LANG       = "|cFFEF4444Invalid language. Use /pc lang fr or /pc lang en.|r",
+        ERR_INVALID_SCALE      = "|cFFEF4444Invalid scale. Use /pc scale [50-200] (e.g. /pc scale 120 or 1.2) or /pc scale reset.|r",
 
         -- Help
         HELP_HEADER            = "Available commands:",
         HELP_TOGGLE            = "Show / hide the MH/OH mini-bar",
         HELP_STOCK             = "Open / close the Settings & Restock window",
         HELP_LOCK              = "Lock / unlock the MH/OH mini-bar",
+        HELP_SCALE             = "Change the mini-bar scale (50% - 200%)",
         HELP_AUTOBUY           = "Toggle auto-buy at poison vendors",
         HELP_LANG              = "Switch between French and English",
         HELP_RESET             = "Reset all window positions",

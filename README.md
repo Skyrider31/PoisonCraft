@@ -23,7 +23,7 @@
     - Blood Red `#EF4444` — no poison applied
   - **Mouse-Wheel Poison Switching (In-Combat Safe)**: Scroll over **MH** or **OH** to cycle between all 5 poison families on the fly — even during combat (`SecureHandlerMouseWheelTemplate`) — with instant amber `SWAP` indicator if the selected poison differs from the active one.
   - **Compact Sharpening Stones Row**: Optional slim strip right beneath **MH** / **OH** for 1-click Sharpening Stones (*Elemental, Consecrated, Dense, Solid, Heavy, Coarse, Rough*) with independent live timer tracking (supports stacked Poisons + Sharpening Stones on WoW Forever!) and in-combat mouse-wheel switching.
-  - **Lockable Position**: Drag via the left logo handle and lock it in place so you never mis-drag in combat.
+  - **Lockable Position & Adjustable Scale**: Drag via the left logo handle, lock it in place so you never mis-drag in combat, and scale the mini-bar cleanly from `50%` to `200%` (slider, `-`/`+`, mouse wheel, right-click to reset, or `/pc scale`).
 
 - **Smart Vendor Auto-Restocking & 1-Click Crafting**
   - **Per-Character Quotas**: Set target counts for all 5 Classic poison families (*Instant, Deadly, Crippling, Mind-Numbing, Wound*) plus **Flash Powder** (*Vanish*) via mouse wheel or `-`/`+` (step of `5`, hold `Shift` for `1`).
@@ -47,6 +47,7 @@
 | **Mini-bar Left-Click (MH / OH)** | Apply assigned poison to Main Hand / Off-Hand |
 | **Mini-bar Mouse Wheel (MH / OH)** | Cycle assigned poison family for that hand |
 | `/pc lock` | Lock / unlock the mini-bar position |
+| `/pc scale [50-200\|reset]` | Resize the floating mini-bar (`50%` to `200%`, or `reset` to `100%`) |
 | `/pc autobuy` | Toggle automatic vendor reagent purchasing |
 | `/pc lang [fr\|en]` | Switch language instantly without `/reload` |
 | `/pc reset` | Reset positions of the mini-bar, config window, and minimap button |
@@ -74,7 +75,7 @@
     - Rouge sang `#EF4444` — arme sans poison
   - **Changement rapide à la molette (même en combat)** : Faites défiler la molette sur **MD** ou **MG** pour changer instantanément de poison — y compris en plein combat (`SecureHandlerMouseWheelTemplate`) — avec indicateur ambre `AUTRE` si le poison sélectionné diffère de celui actif.
   - **Rangée compacte Pierres à aiguiser** : Bandeau discret et activable sous **MD** / **MG** pour poser en 1 clic vos pierres à aiguiser (*Élémentaire, Consacrée, Dense, Solide, Lourde, Grossière, Brute*) avec suivi indépendant du temps restant (compatible cumul Poison + Pierre sur WoW Forever) et molette en combat.
-  - **Position verrouillable** : Déplacez la barre via la poignée gauche (logo) puis verrouillez-la pour éviter tout déplacement involontaire en combat.
+  - **Position verrouillable & Échelle ajustable** : Déplacez la barre via la poignée gauche (logo), verrouillez-la pour éviter tout déplacement involontaire en combat, et ajustez son échelle de `50%` à `200%` (curseur, `-`/`+`, molette, clic droit pour réinitialiser, ou `/pc scale`).
 
 - **Restock automatique intelligent & Fabrication en 1 clic**
   - **Quotas par personnage** : Définissez vos objectifs pour les 5 familles de poisons (*Instantané, Mortel, Affaiblissant, Distraction, Douloureux*) ainsi que la **Poudre éclipsante** (*Disparition*) à la molette ou via `-`/`+` (crans de `5`, `Maj` pour `1`).
@@ -98,6 +99,7 @@
 | **Mini-barre Clic Gauche (MD / MG)** | Appliquer le poison assigné sur Main Droite / Main Gauche |
 | **Mini-barre Molette (MD / MG)** | Changer la famille de poison assignée à cette main |
 | `/pc lock` | Verrouiller / déverrouiller la mini-barre |
+| `/pc scale [50-200\|reset]` | Modifier l'échelle de la mini-barre (`50%` à `200%`, ou `reset` pour `100%`) |
 | `/pc autobuy` | Activer / désactiver l'achat automatique chez le vendeur |
 | `/pc lang [fr\|en]` | Basculer instantanément entre Français et Anglais |
 | `/pc reset` | Réinitialiser la position de toutes les fenêtres et de la minicarte |

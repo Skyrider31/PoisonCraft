@@ -472,6 +472,43 @@ function UI:UpdateHUDLayout()
     end
 end
 
+-- Apply scale to the floating mini-bar while keeping its visual center anchored in place
+function UI:ApplyHUDScale(scale, preserveCenter)
+    if not self.hud or InCombatLockdown() then
+        return
+    end
+
+    local newScale = math.max(PC.HUD_SCALE_MIN, math.min(PC.HUD_SCALE_MAX, scale or PC:GetHUDScale()))
+    local oldScale = self.hud:GetScale() or 1
+
+    if preserveCenter and math.abs(newScale - oldScale) > 0.0001 then
+        local cx, cy = self.hud:GetCenter()
+        local ux, uy = UIParent:GetCenter()
+        if cx and cy and ux and uy then
+            local dxUI = (cx * oldScale) - ux
+            local dyUI = (cy * oldScale) - uy
+            local newX = math.floor(((dxUI / newScale) * 100) + 0.5) / 100
+            local newY = math.floor(((dyUI / newScale) * 100) + 0.5) / 100
+
+            self.hud:SetScale(newScale)
+            self.hud:ClearAllPoints()
+            self.hud:SetPoint("CENTER", UIParent, "CENTER", newX, newY)
+
+            if PC.db then
+                PC.db.hudPos = {
+                    point = "CENTER",
+                    relativePoint = "CENTER",
+                    x = newX,
+                    y = newY,
+                }
+            end
+            return
+        end
+    end
+
+    self.hud:SetScale(newScale)
+end
+
 -- Update the 2 minimalist MH / OH slot buttons (icon, border status, bag count, timer/charges)
 function UI:UpdateWeaponIndicators()
     if not self.weaponSlots then
@@ -984,11 +1021,167 @@ function UI:CreateStockDrawer()
     lockRow:SetPoint("TOPLEFT", showStonesRow, "BOTTOMLEFT", 0, -2)
     self.lockRow = lockRow
 
+    -- Floating Mini-Bar Scale Modifier (Dark Rogue custom slider + +/- + wheel + right-click reset)
+    local scaleBox = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    scaleBox:SetSize(INNER_WIDTH, 40)
+    scaleBox:SetPoint("TOPLEFT", lockRow, "BOTTOMLEFT", 0, -6)
+    ApplyBackdrop(scaleBox, C.BG_PANEL, C.BORDER)
+    scaleBox:EnableMouse(true)
+    scaleBox:EnableMouseWheel(true)
+
+    local function ShowScaleTooltip(owner)
+        SetBorderColor(scaleBox, C.VENOM)
+        GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+        GameTooltip:SetText(PC:L("STOCK_SCALE_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], 1, true)
+        GameTooltip:Show()
+    end
+
+    local function HideScaleTooltip()
+        SetBorderColor(scaleBox, C.BORDER)
+        GameTooltip:Hide()
+    end
+
+    local function AdjustScaleBy(deltaSign)
+        if InCombatLockdown() then
+            PC:Print(PC:L("MSG_IN_COMBAT"))
+            return
+        end
+        local step = IsShiftKeyDown() and 0.01 or PC.HUD_SCALE_STEP
+        PC:SetHUDScale(PC:GetHUDScale() + (deltaSign * step), true)
+    end
+
+    scaleBox:SetScript("OnEnter", function(self)
+        ShowScaleTooltip(self)
+    end)
+    scaleBox:SetScript("OnLeave", HideScaleTooltip)
+    scaleBox:SetScript("OnMouseWheel", function(_, delta)
+        AdjustScaleBy(delta > 0 and 1 or -1)
+    end)
+    scaleBox:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then
+            if InCombatLockdown() then
+                PC:Print(PC:L("MSG_IN_COMBAT"))
+                return
+            end
+            PC:SetHUDScale(PC.Defaults.DB.hudScale, true)
+        end
+    end)
+
+    local scaleLabel = scaleBox:CreateFontString(nil, "OVERLAY")
+    scaleLabel:SetFont(STANDARD_TEXT_FONT, 11, "")
+    scaleLabel:SetPoint("TOPLEFT", scaleBox, "TOPLEFT", 7, -5)
+    SetColor(scaleLabel, C.TEXT_PRIMARY)
+    scaleLabel:SetText(PC:L("STOCK_SCALE_LABEL"))
+    self.scaleLabel = scaleLabel
+
+    local scalePlusBtn = CreateDarkButton(scaleBox, 16, 16, "+", 11)
+    scalePlusBtn:SetPoint("TOPRIGHT", scaleBox, "TOPRIGHT", -5, -4)
+    scalePlusBtn:SetScript("OnClick", function()
+        AdjustScaleBy(1)
+    end)
+
+    local scaleValueText = scaleBox:CreateFontString(nil, "OVERLAY")
+    scaleValueText:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    scaleValueText:SetPoint("RIGHT", scalePlusBtn, "LEFT", -2, 0)
+    scaleValueText:SetWidth(38)
+    scaleValueText:SetJustifyH("CENTER")
+    SetColor(scaleValueText, C.TOXIC)
+    scaleValueText:SetText("100%")
+    self.scaleValueText = scaleValueText
+
+    local scaleMinusBtn = CreateDarkButton(scaleBox, 16, 16, "-", 11)
+    scaleMinusBtn:SetPoint("RIGHT", scaleValueText, "LEFT", -2, 0)
+    scaleMinusBtn:SetScript("OnClick", function()
+        AdjustScaleBy(-1)
+    end)
+
+    local sliderWidth = INNER_WIDTH - 14
+    local scaleSlider = CreateFrame("Slider", nil, scaleBox)
+    scaleSlider:SetSize(sliderWidth, 12)
+    scaleSlider:SetPoint("BOTTOMLEFT", scaleBox, "BOTTOMLEFT", 7, 5)
+    scaleSlider:SetOrientation("HORIZONTAL")
+    scaleSlider:SetMinMaxValues(PC.HUD_SCALE_MIN, PC.HUD_SCALE_MAX)
+    scaleSlider:SetValueStep(0.01)
+    if scaleSlider.SetObeyStepOnDrag then
+        scaleSlider:SetObeyStepOnDrag(true)
+    end
+    scaleSlider:EnableMouse(true)
+    scaleSlider:EnableMouseWheel(true)
+
+    local trackBorder = scaleSlider:CreateTexture(nil, "BACKGROUND")
+    trackBorder:SetColorTexture(C.BORDER[1], C.BORDER[2], C.BORDER[3], 1)
+    trackBorder:SetPoint("LEFT", scaleSlider, "LEFT", 0, 0)
+    trackBorder:SetPoint("RIGHT", scaleSlider, "RIGHT", 0, 0)
+    trackBorder:SetHeight(4)
+
+    local trackBg = scaleSlider:CreateTexture(nil, "BORDER")
+    trackBg:SetColorTexture(C.BG_MAIN[1], C.BG_MAIN[2], C.BG_MAIN[3], 1)
+    trackBg:SetPoint("LEFT", scaleSlider, "LEFT", 1, 0)
+    trackBg:SetPoint("RIGHT", scaleSlider, "RIGHT", -1, 0)
+    trackBg:SetHeight(2)
+
+    local trackFill = scaleSlider:CreateTexture(nil, "ARTWORK")
+    trackFill:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.9)
+    trackFill:SetPoint("LEFT", scaleSlider, "LEFT", 1, 0)
+    trackFill:SetHeight(2)
+    trackFill:SetWidth(1)
+    self.scaleTrackFill = trackFill
+    self.scaleSliderWidth = sliderWidth
+
+    local thumb = scaleSlider:CreateTexture(nil, "OVERLAY")
+    thumb:SetColorTexture(C.TOXIC[1], C.TOXIC[2], C.TOXIC[3], 1)
+    thumb:SetSize(10, 12)
+    scaleSlider:SetThumbTexture(thumb)
+    self.scaleThumb = thumb
+
+    scaleSlider:SetScript("OnEnter", function(self)
+        thumb:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 1)
+        ShowScaleTooltip(self)
+    end)
+    scaleSlider:SetScript("OnLeave", function()
+        thumb:SetColorTexture(C.TOXIC[1], C.TOXIC[2], C.TOXIC[3], 1)
+        HideScaleTooltip()
+    end)
+    scaleSlider:SetScript("OnMouseWheel", function(_, delta)
+        AdjustScaleBy(delta > 0 and 1 or -1)
+    end)
+    scaleSlider:SetScript("OnMouseDown", function(_, button)
+        if button == "RightButton" then
+            if InCombatLockdown() then
+                PC:Print(PC:L("MSG_IN_COMBAT"))
+                return
+            end
+            PC:SetHUDScale(PC.Defaults.DB.hudScale, true)
+        elseif InCombatLockdown() then
+            PC:Print(PC:L("MSG_IN_COMBAT"))
+        end
+    end)
+    scaleSlider:SetScript("OnValueChanged", function(self, value, userInput)
+        if UI.updatingScaleSlider or not userInput then
+            return
+        end
+        if InCombatLockdown() then
+            UI:UpdateScaleControl()
+            return
+        end
+        local step = IsShiftKeyDown() and 0.01 or PC.HUD_SCALE_STEP
+        local snapped = math.floor((value / step) + 0.5) * step
+        snapped = math.max(PC.HUD_SCALE_MIN, math.min(PC.HUD_SCALE_MAX, snapped))
+        if math.abs(snapped - PC:GetHUDScale()) >= 0.005 then
+            PC:SetHUDScale(snapped, true)
+        else
+            UI:UpdateScaleControl()
+        end
+    end)
+
+    self.scaleSlider = scaleSlider
+    self.scaleBox = scaleBox
+
     -- Footer Action Buttons (Buy Reagents & Craft (X))
     local btnWidth = math.floor((INNER_WIDTH - 6) / 2) -- 127px
 
     local buyBtn = CreateDarkButton(panel, btnWidth, 26, PC:L("BTN_BUY"), 10)
-    buyBtn:SetPoint("TOPLEFT", lockRow, "BOTTOMLEFT", 0, -6)
+    buyBtn:SetPoint("TOPLEFT", scaleBox, "BOTTOMLEFT", 0, -6)
     buyBtn:SetScript("OnClick", function()
         PC.Stock:BuyMissingReagents(true)
     end)
@@ -1202,11 +1395,12 @@ function UI:UpdateStockDrawer()
 
     self.reagentPanel:SetHeight(reagentPanelHeight)
 
-    -- Checkboxes
+    -- Checkboxes & Scale modifier
     self.autoBuyRow:SetCheckedVisual(PC.db and PC.db.autoBuy)
     self.showBarRow:SetCheckedVisual(self.hud and self.hud:IsShown())
     self.showStonesRow:SetCheckedVisual(not (PC.db and PC.db.showStones == false))
     self.lockRow:SetCheckedVisual(PC.db and PC.db.hudLocked)
+    self:UpdateScaleControl()
 
     -- Buy Reagents button state
     local canBuy = PC.Stock.atPoisonVendor and (needs.totalReagentsToBuy > 0)
@@ -1238,8 +1432,36 @@ function UI:UpdateStockDrawer()
     end
 
     -- Resize config window tightly around dynamic contents
-    local totalHeight = math.abs(self.reagentPanelTopY) + reagentPanelHeight + 6 + 20 + 2 + 20 + 2 + 20 + 2 + 20 + 6 + 26 + PAD
+    local totalHeight = math.abs(self.reagentPanelTopY) + reagentPanelHeight + 6 + 20 + 2 + 20 + 2 + 20 + 2 + 20 + 6 + 40 + 6 + 26 + PAD
     self.stockDrawer:SetHeight(totalHeight)
+end
+
+function UI:UpdateScaleControl()
+    if not self.scaleSlider then
+        return
+    end
+    local scale = PC:GetHUDScale()
+    local pctText = string.format("%d%%", math.floor((scale * 100) + 0.5))
+    if self.scaleValueText then
+        self.scaleValueText:SetText(pctText)
+    end
+
+    self.updatingScaleSlider = true
+    self.scaleSlider:SetValue(scale)
+    self.updatingScaleSlider = false
+
+    if self.scaleTrackFill then
+        local span = PC.HUD_SCALE_MAX - PC.HUD_SCALE_MIN
+        local pct = (span > 0) and ((scale - PC.HUD_SCALE_MIN) / span) or 0
+        pct = math.max(0, math.min(1, pct))
+        if pct <= 0.001 then
+            self.scaleTrackFill:Hide()
+        else
+            local w = math.max(1, math.floor((pct * ((self.scaleSliderWidth or 246) - 10) + 4) + 0.5))
+            self.scaleTrackFill:SetWidth(w)
+            self.scaleTrackFill:Show()
+        end
+    end
 end
 
 -- =========================================================================
@@ -1407,6 +1629,7 @@ end
 function UI:ApplySavedPositions()
     if not InCombatLockdown() then
         if self.hud then
+            self.hud:SetScale(PC:GetHUDScale())
             local pos = (PC.db and PC.db.hudPos) or PC.Defaults.DB.hudPos
             self.hud:ClearAllPoints()
             self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180)
@@ -1442,6 +1665,9 @@ function UI:RefreshLocale()
     end
     if self.lockRow then
         self.lockRow.label:SetText(PC:L("STOCK_LOCK_LABEL"))
+    end
+    if self.scaleLabel then
+        self.scaleLabel:SetText(PC:L("STOCK_SCALE_LABEL"))
     end
 
     if PC.Apply and PC.Apply.PollWeaponEnchants then

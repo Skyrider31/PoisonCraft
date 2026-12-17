@@ -33,6 +33,11 @@ PC.Colors = {
     HEX_RESET     = "|r",
 }
 
+-- HUD scale bounds (50% to 200%, default 100%)
+PC.HUD_SCALE_MIN = 0.5
+PC.HUD_SCALE_MAX = 2.0
+PC.HUD_SCALE_STEP = 0.05
+
 -- Default SavedVariables
 PC.Defaults = {
     DB = {
@@ -41,6 +46,7 @@ PC.Defaults = {
         autoBuy = true,
         hudShown = true,
         hudLocked = false,
+        hudScale = 1.0,
         showStones = true,
         configOpen = false,
         hudPos = {
@@ -161,6 +167,12 @@ function PC:InitDB()
         PoisonCraftDB.lang = (GetLocale() == "frFR") and "fr" or "en"
     end
 
+    if type(PoisonCraftDB.hudScale) ~= "number" or PoisonCraftDB.hudScale ~= PoisonCraftDB.hudScale then
+        PoisonCraftDB.hudScale = self.Defaults.DB.hudScale
+    else
+        PoisonCraftDB.hudScale = math.max(self.HUD_SCALE_MIN, math.min(self.HUD_SCALE_MAX, PoisonCraftDB.hudScale))
+    end
+
     self.db = PoisonCraftDB
     self.charDB = PoisonCraftCharDB
 end
@@ -259,6 +271,46 @@ function PC:ToggleHUDLock(forceValue)
     self:Print(self:L(stateKey))
 end
 
+-- Get clamped floating mini-bar scale (0.5 - 2.0)
+function PC:GetHUDScale()
+    local val = (self.db and type(self.db.hudScale) == "number") and self.db.hudScale or self.Defaults.DB.hudScale
+    return math.max(self.HUD_SCALE_MIN, math.min(self.HUD_SCALE_MAX, val))
+end
+
+-- Set floating mini-bar scale (combat-safe: blocked while in combat lockdown)
+function PC:SetHUDScale(scale, silent)
+    if not self.db then
+        return false
+    end
+    if InCombatLockdown() then
+        if not silent then
+            self:Print(self:L("MSG_IN_COMBAT"))
+        end
+        return false
+    end
+    if type(scale) ~= "number" or scale ~= scale then
+        return false
+    end
+
+    local clamped = math.max(self.HUD_SCALE_MIN, math.min(self.HUD_SCALE_MAX, scale))
+    local rounded = math.floor((clamped * 100) + 0.5) / 100
+    self.db.hudScale = rounded
+
+    if self.UI then
+        if self.UI.ApplyHUDScale then
+            self.UI:ApplyHUDScale(rounded, true)
+        end
+        if self.UI.UpdateScaleControl then
+            self.UI:UpdateScaleControl()
+        end
+    end
+
+    if not silent then
+        self:Print(self:L("MSG_SCALE_CHANGED", math.floor((rounded * 100) + 0.5)))
+    end
+    return true
+end
+
 -- Reset HUD, config panel, and minimap button positions
 function PC:ResetPositions()
     if not self.db then
@@ -278,12 +330,16 @@ function PC:ResetPositions()
         y = self.Defaults.DB.configPos.y,
     }
     self.db.minimapAngle = self.Defaults.DB.minimapAngle
+    self.db.hudScale = self.Defaults.DB.hudScale
     self.db.hudShown = true
     self.db.hudLocked = false
 
     if self.UI and self.UI.ApplySavedPositions then
         self.UI:ApplySavedPositions()
         self.UI:SetHUDShown(true)
+        if self.UI.UpdateStockDrawer then
+            self.UI:UpdateStockDrawer()
+        end
     end
 
     self:Print(self:L("MSG_POS_RESET"))
@@ -305,6 +361,25 @@ local function HandleSlashCommand(input)
         end
     elseif cmd == "lock" then
         PC:ToggleHUDLock()
+    elseif cmd == "scale" then
+        local lowerArg = string.lower(arg or "")
+        if lowerArg == "" then
+            PC:Print(PC:L("MSG_SCALE_CURRENT", math.floor((PC:GetHUDScale() * 100) + 0.5)))
+        elseif lowerArg == "reset" or lowerArg == "default" then
+            PC:SetHUDScale(PC.Defaults.DB.hudScale)
+        else
+            local cleaned = string.gsub(lowerArg, "%%", "")
+            cleaned = string.gsub(cleaned, ",", ".")
+            local num = tonumber(cleaned)
+            if not num or num <= 0 then
+                PC:Print(PC:L("ERR_INVALID_SCALE"))
+            else
+                if num > PC.HUD_SCALE_MAX then
+                    num = num / 100
+                end
+                PC:SetHUDScale(num)
+            end
+        end
     elseif cmd == "autobuy" then
         PC:ToggleAutoBuy()
     elseif cmd == "lang" then
@@ -316,6 +391,7 @@ local function HandleSlashCommand(input)
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_STOCK"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc bar" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_TOGGLE"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc lock" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_LOCK"))
+        DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc scale [50-200]" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_SCALE"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc autobuy" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_AUTOBUY"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc lang [fr|en]" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_LANG"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc reset" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_RESET"))

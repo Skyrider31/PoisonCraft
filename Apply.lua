@@ -447,10 +447,61 @@ local function ParseDurationSeconds(text)
     return nil
 end
 
-local function MatchStoneFromLine(text)
+local function MatchDamageBonusStone(text, weaponKind)
+    local isBlunt = (weaponKind == "blunt")
+    if string.find(text, "+8", 1, true) then
+        return PC.Data.StoneByItemID[isBlunt and 12643 or 12404]
+    elseif string.find(text, "+6", 1, true) then
+        return PC.Data.StoneByItemID[isBlunt and 7965 or 7964]
+    elseif string.find(text, "+4", 1, true) then
+        return PC.Data.StoneByItemID[isBlunt and 3241 or 2871]
+    elseif string.find(text, "+3", 1, true) then
+        return PC.Data.StoneByItemID[isBlunt and 3240 or 2863]
+    elseif string.find(text, "+2", 1, true) then
+        return PC.Data.StoneByItemID[isBlunt and 3239 or 2862]
+    end
+    return nil
+end
+
+local function IsGreenTooltipLine(line)
+    local col = line and line.leftColor
+    if not col then
+        return false
+    end
+    local r, g, b
+    if col.GetRGB then
+        r, g, b = col:GetRGB()
+    else
+        r, g, b = col.r, col.g, col.b
+    end
+    return r and g and b and (r <= 0.25) and (g >= 0.80) and (b <= 0.25)
+end
+
+local function IsExcludedTempBuff(lower)
+    return string.find(lower, "poison", 1, true)
+        or string.find(lower, "cooldown", 1, true)
+        or string.find(lower, "recharge", 1, true)
+        or string.find(lower, "use:", 1, true)
+        or string.find(lower, "utiliser", 1, true)
+        or string.find(lower, "chance on hit", 1, true)
+        or string.find(lower, "chances quand", 1, true)
+        or string.find(lower, "totem", 1, true)
+        or string.find(lower, "windfury", 1, true)
+        or string.find(lower, "furie des vents", 1, true)
+        or string.find(lower, "flametongue", 1, true)
+        or string.find(lower, "langue de feu", 1, true)
+        or string.find(lower, "rockbiter", 1, true)
+        or string.find(lower, "croque%-roc")
+        or string.find(lower, "frostbrand", 1, true)
+        or string.find(lower, "arme de givre", 1, true)
+        or string.find(lower, "oil", 1, true)
+        or string.find(lower, "huile", 1, true)
+end
+
+local function MatchStoneFromLine(text, weaponKind, line)
     local lower = string.lower(text)
-    -- Skip poison lines (e.g. "Poison instantané VI (18 min) (250 charges)")
-    if string.find(lower, "poison", 1, true) then
+    -- Skip poisons, weapon Use/cooldown lines, Shaman imbues, and wizard/mana oils
+    if IsExcludedTempBuff(lower) then
         return nil, false
     end
 
@@ -460,18 +511,8 @@ local function MatchStoneFromLine(text)
             return PC.Data.StoneByItemID[18262], true
         elseif string.find(lower, "consacr", 1, true) or string.find(lower, "consecrat", 1, true) then
             return PC.Data.StoneByItemID[23122], true
-        elseif string.find(text, "+8", 1, true) then
-            return PC.Data.StoneByItemID[12404], true
-        elseif string.find(text, "+6", 1, true) then
-            return PC.Data.StoneByItemID[7964], true
-        elseif string.find(text, "+4", 1, true) then
-            return PC.Data.StoneByItemID[2871], true
-        elseif string.find(text, "+3", 1, true) then
-            return PC.Data.StoneByItemID[2863], true
-        elseif string.find(text, "+2", 1, true) then
-            return PC.Data.StoneByItemID[2862], true
         end
-        return nil, true
+        return MatchDamageBonusStone(text, "sharp"), true
     end
 
     local isWeighted = string.find(lower, "weight", 1, true)
@@ -480,6 +521,12 @@ local function MatchStoneFromLine(text)
         or string.find(lower, "contrepoids", 1, true)
         or string.find(lower, "alourdi", 1, true)
         or string.find(lower, "contondant", 1, true)
+        or string.find(lower, "blunt", 1, true)
+        or string.find(lower, "équilibr", 1, true)
+        or string.find(lower, "equilibr", 1, true)
+        or string.find(lower, "poids", 1, true)
+        or string.find(lower, "balanc", 1, true)
+        or string.find(lower, "renforc", 1, true)
     if isWeighted then
         if string.find(text, "+8", 1, true) or string.find(lower, "dense", 1, true) then
             return PC.Data.StoneByItemID[12643], true
@@ -506,10 +553,21 @@ local function MatchStoneFromLine(text)
         return PC.Data.StoneByItemID[18262], true
     end
 
+    -- Generic +2/+3/+4/+6/+8 temporary weapon damage line (e.g. "Weapon Damage +8 (30 min)" / "Dégâts +8 (30 min)")
+    local bonusStone = MatchDamageBonusStone(text, weaponKind)
+    if bonusStone then
+        return bonusStone, true
+    end
+
+    -- Universal fallback: any green temporary weapon enchant line with duration not excluded above
+    if IsGreenTooltipLine(line) then
+        return nil, true
+    end
+
     return nil, false
 end
 
-local function ScanStackedStoneFromTooltip(slot)
+local function ScanStackedStoneFromTooltip(slot, weaponKind)
     if not (C_TooltipInfo and C_TooltipInfo.GetInventoryItem) then
         return nil, nil, nil
     end
@@ -523,7 +581,7 @@ local function ScanStackedStoneFromTooltip(slot)
         if text and string.find(text, "(", 1, true) then
             local sec = ParseDurationSeconds(text)
             if sec and sec > 0 then
-                local stoneInfo, isStone = MatchStoneFromLine(text)
+                local stoneInfo, isStone = MatchStoneFromLine(text, weaponKind, line)
                 if isStone then
                     local cleanLabel = string.match(text, "^(.-)%s*%(") or text
                     return stoneInfo, sec, cleanLabel
@@ -593,9 +651,11 @@ local function UpdateSingleWeapon(state, hasEnchant, expirationMs, charges, ench
         state.status = "none"
     end
 
-    -- Also scan weapon tooltip for a stacked sharpening stone (WoW Forever allows Poison + Stone together!)
+    -- Also scan weapon tooltip for a stacked sharpening stone / weightstone (WoW Forever allows Poison + Stone together!)
     if state.hasWeapon and not state.hasStone then
-        local ttStone, ttSec, ttLabel = ScanStackedStoneFromTooltip(slot)
+        local slotKey = (slot == 16) and "mh" or "oh"
+        local weaponKind = Apply:GetWeaponKind(slotKey)
+        local ttStone, ttSec, ttLabel = ScanStackedStoneFromTooltip(slot, weaponKind)
         if ttSec and ttSec > 0 then
             state.hasStone = true
             state.stone = ttStone

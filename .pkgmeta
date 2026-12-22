@@ -9,3 +9,5 @@ ignore:
   - .pkgmeta
   - README.md
   - curseforge-logo.png
+  - curseforge-hero-1.png
+  - curseforge-hero-2.png

@@ -22,7 +22,7 @@
     - Amber `#F59E0B` — `<= 3 min` or `<= 10` charges left
     - Blood Red `#EF4444` — no poison applied
   - **Mouse-Wheel Poison Switching (In-Combat Safe)**: Scroll over **MH** or **OH** to cycle between all 5 poison families on the fly — even during combat (`SecureHandlerMouseWheelTemplate`) — with instant amber `SWAP` indicator if the selected poison differs from the active one.
-  - **Compact Sharpening Stones Row**: Optional slim strip right beneath **MH** / **OH** for 1-click Sharpening Stones (*Elemental, Consecrated, Dense, Solid, Heavy, Coarse, Rough*) with independent live timer tracking (supports stacked Poisons + Sharpening Stones on WoW Forever!) and in-combat mouse-wheel switching.
+  - **Compact Sharpening & Weightstones Row**: Optional slim strip right beneath **MH** / **OH** for 1-click **Sharpening Stones** (*Elemental, Consecrated, Dense, Solid, Heavy, Coarse, Rough*) and **Weightstones** (*Dense, Solid, Heavy, Coarse, Rough*) with automatic sharp vs blunt weapon detection (Swords/Daggers/Axes vs Maces), independent live timer tracking (supports stacked Poisons + Stones on WoW Forever!), and in-combat mouse-wheel switching.
   - **Lockable Position & Adjustable Scale**: Drag via the left logo handle, lock it in place so you never mis-drag in combat, and scale the mini-bar cleanly from `50%` to `200%` (slider, `-`/`+`, mouse wheel, right-click to reset, or `/pc scale`).
 
 - **Smart Vendor Auto-Restocking & 1-Click Crafting**
@@ -74,7 +74,7 @@
     - Ambre `#F59E0B` — moins de `3 min` ou `<= 10` charges restantes
     - Rouge sang `#EF4444` — arme sans poison
   - **Changement rapide à la molette (même en combat)** : Faites défiler la molette sur **MD** ou **MG** pour changer instantanément de poison — y compris en plein combat (`SecureHandlerMouseWheelTemplate`) — avec indicateur ambre `AUTRE` si le poison sélectionné diffère de celui actif.
-  - **Rangée compacte Pierres à aiguiser** : Bandeau discret et activable sous **MD** / **MG** pour poser en 1 clic vos pierres à aiguiser (*Élémentaire, Consacrée, Dense, Solide, Lourde, Grossière, Brute*) avec suivi indépendant du temps restant (compatible cumul Poison + Pierre sur WoW Forever) et molette en combat.
+  - **Rangée compacte Pierres à aiguiser & Cailloux** : Bandeau discret et activable sous **MD** / **MG** pour poser en 1 clic vos **Pierres à aiguiser** (*Élémentaire, Consacrée, Dense, Solide, Lourde, Grossière, Brute*) et **Cailloux** (*Dense, Solide, Lourd, Grossier, Brut*) avec détection automatique arme tranchante / masse, suivi indépendant du temps restant (compatible cumul Poison + Pierre/Caillou sur WoW Forever) et molette en combat.
   - **Position verrouillable & Échelle ajustable** : Déplacez la barre via la poignée gauche (logo), verrouillez-la pour éviter tout déplacement involontaire en combat, et ajustez son échelle de `50%` à `200%` (curseur, `-`/`+`, molette, clic droit pour réinitialiser, ou `/pc scale`).
 
 - **Restock automatique intelligent & Fabrication en 1 clic**

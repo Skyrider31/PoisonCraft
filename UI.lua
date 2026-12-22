@@ -397,8 +397,9 @@ function UI:CreateHUD()
             local stoneName = stoneInfo and PC.Data:GetItemDisplayName(stoneInfo.itemID) or ""
             local count = self.stoneCount or 0
 
+            local titleKey = (stoneInfo and stoneInfo.kind == "blunt") and "WEIGHTSTONE_TITLE" or "STONE_TITLE"
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-            GameTooltip:AddLine(PC:L("STONE_TITLE", handName), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
+            GameTooltip:AddLine(PC:L(titleKey, handName), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
 
             if st.hasStone then
                 local activeStoneName = (st.stone and PC.Data:GetItemDisplayName(st.stone.itemID))

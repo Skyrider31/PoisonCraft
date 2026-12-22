@@ -234,25 +234,85 @@ function Apply:UpdateSlotButton(slotKey)
     end
 end
 
--- Per-character assigned sharpening stone for MH / OH (auto-picks best in bags if unset)
-function Apply:GetSlotStone(slotKey)
-    if PC.charDB and PC.charDB.slotStone and PC.charDB.slotStone[slotKey] then
+-- Detect equipped weapon category for stone compatibility ("sharp", "blunt", or nil for unknown/none)
+local SHARP_SUBCLASSES = {
+    [0] = true,  -- One-Handed Axes
+    [1] = true,  -- Two-Handed Axes
+    [6] = true,  -- Polearms
+    [7] = true,  -- One-Handed Swords
+    [8] = true,  -- Two-Handed Swords
+    [15] = true, -- Daggers
+}
+
+local BLUNT_SUBCLASSES = {
+    [4] = true,  -- One-Handed Maces
+    [5] = true,  -- Two-Handed Maces
+    [10] = true, -- Staves
+}
+
+function Apply:GetWeaponKind(slotKey)
+    local invSlot = (slotKey == "mh") and 16 or 17
+    local itemID = GetInventoryItemID("player", invSlot)
+    if not itemID or not PC.GetItemInfoInstant then
+        return nil
+    end
+    local _, _, _, _, _, classID, subClassID = PC.GetItemInfoInstant(itemID)
+    if classID ~= 2 then
+        return nil
+    end
+    if BLUNT_SUBCLASSES[subClassID] then
+        return "blunt"
+    elseif SHARP_SUBCLASSES[subClassID] then
+        return "sharp"
+    end
+    return nil
+end
+
+-- Per-character assigned sharpening stone / weightstone for MH / OH
+-- Auto-matches equipped weapon kind (sharp vs blunt) and remembers choice per kind
+function Apply:GetSlotStone(slotKey, weaponKind)
+    local kind = weaponKind
+    if kind == nil then
+        kind = self:GetWeaponKind(slotKey)
+    end
+
+    local function MatchesKind(info)
+        return info ~= nil and ((not kind) or (info.kind == kind))
+    end
+
+    if PC.charDB and PC.charDB.slotStone then
+        if kind then
+            local savedKindID = PC.charDB.slotStone[slotKey .. "_" .. kind]
+            local kindInfo = savedKindID and PC.Data.StoneByItemID[savedKindID] or nil
+            if MatchesKind(kindInfo) then
+                return kindInfo
+            end
+        end
+
         local savedID = PC.charDB.slotStone[slotKey]
-        local info = PC.Data.StoneByItemID[savedID]
-        if info then
+        local info = savedID and PC.Data.StoneByItemID[savedID] or nil
+        if MatchesKind(info) then
             return info
         end
     end
-    local bestInBag = PC.Data:GetBestBagStone()
+
+    local bestInBag = PC.Data:GetBestBagStone(kind)
     if bestInBag then
         return bestInBag
     end
-    return PC.Data.SharpeningStones[1]
+
+    local list = PC.Data:GetStonesForKind(kind)
+    return list[1] or PC.Data.SharpeningStones[1]
 end
 
 -- Called from OnAttributeChanged("pc_idx") on stone buttons — 100% safe IN COMBAT
 function Apply:OnStoneIndexChanged(slotKey, idx)
-    local stoneInfo = PC.Data.SharpeningStones[idx]
+    if self.syncingStoneAttr then
+        return
+    end
+    local btn = self.stoneButtons[slotKey]
+    local list = (btn and btn.stoneList) or PC.Data.SharpeningStones
+    local stoneInfo = list[idx]
     if not stoneInfo then
         return
     end
@@ -260,9 +320,11 @@ function Apply:OnStoneIndexChanged(slotKey, idx)
     if PC.charDB then
         PC.charDB.slotStone = PC.charDB.slotStone or {}
         PC.charDB.slotStone[slotKey] = stoneInfo.itemID
+        if stoneInfo.kind then
+            PC.charDB.slotStone[slotKey .. "_" .. stoneInfo.kind] = stoneInfo.itemID
+        end
     end
 
-    local btn = self.stoneButtons[slotKey]
     if btn then
         btn.stoneInfo = stoneInfo
         btn.stoneCount = PC.GetItemCount(stoneInfo.itemID, false, false) or 0
@@ -276,7 +338,7 @@ function Apply:OnStoneIndexChanged(slotKey, idx)
     end
 end
 
--- Register a compact 1-click SecureActionButton + SecureHandlerMouseWheel for Sharpening Stones
+-- Register a compact 1-click SecureActionButton + SecureHandlerMouseWheel for Sharpening Stones & Weightstones
 function Apply:RegisterStoneButton(slotKey, button)
     self.stoneButtons[slotKey] = button
     button.slotKey = slotKey
@@ -299,25 +361,30 @@ function Apply:RegisterStoneButton(slotKey, button)
     self:UpdateStoneButton(slotKey)
 end
 
--- Pre-populate all sharpening stone macros out of combat so mouse-wheel switching works IN COMBAT!
+-- Pre-populate compatible stone macros out of combat so mouse-wheel switching works IN COMBAT!
 function Apply:UpdateStoneButton(slotKey)
     local btn = self.stoneButtons[slotKey]
     if not btn then
         return
     end
 
-    local stoneInfo = self:GetSlotStone(slotKey)
-    local stoneCount = PC.GetItemCount(stoneInfo.itemID, false, false) or 0
-    btn.stoneInfo = stoneInfo
-    btn.stoneCount = stoneCount
-
     if not InCombatLockdown() then
-        local stones = PC.Data.SharpeningStones
+        local weaponKind = self:GetWeaponKind(slotKey)
+        local stones = PC.Data:GetStonesForKind(weaponKind)
+        local stoneInfo = self:GetSlotStone(slotKey, weaponKind)
+        local stoneCount = stoneInfo and (PC.GetItemCount(stoneInfo.itemID, false, false) or 0) or 0
+
+        btn.weaponKind = weaponKind
+        btn.stoneList = stones
+        btn.stoneInfo = stoneInfo
+        btn.stoneCount = stoneCount
+
         btn:SetAttribute("type", "macro")
         btn:SetAttribute("useOnKeyDown", false)
         btn:SetAttribute("_onmousewheel", SECURE_MOUSEWHEEL_SNIPPET)
         btn:SetAttribute("pc_count", #stones)
 
+        local activeIdx = 1
         local activeMacro = ""
         for idx, stInfo in ipairs(stones) do
             local count = PC.GetItemCount(stInfo.itemID, false, false) or 0
@@ -328,14 +395,20 @@ function Apply:UpdateStoneButton(slotKey)
                 macro = "/use " .. useTarget .. "\n/use " .. tostring(btn.invSlot) .. "\n/click StaticPopup1Button1"
             end
             btn:SetAttribute("pc_macro_" .. idx, macro)
-            if idx == stoneInfo.index then
+            if stoneInfo and stInfo.itemID == stoneInfo.itemID then
+                activeIdx = idx
                 activeMacro = macro
             end
         end
 
-        btn:SetAttribute("pc_idx", stoneInfo.index)
+        self.syncingStoneAttr = true
+        btn:SetAttribute("pc_idx", activeIdx)
         btn:SetAttribute("macrotext1", activeMacro)
+        self.syncingStoneAttr = false
     else
+        if btn.stoneInfo then
+            btn.stoneCount = PC.GetItemCount(btn.stoneInfo.itemID, false, false) or 0
+        end
         self.pendingSecureUpdate = true
     end
 
@@ -397,6 +470,27 @@ local function MatchStoneFromLine(text)
             return PC.Data.StoneByItemID[2863], true
         elseif string.find(text, "+2", 1, true) then
             return PC.Data.StoneByItemID[2862], true
+        end
+        return nil, true
+    end
+
+    local isWeighted = string.find(lower, "weight", 1, true)
+        or string.find(lower, "caillou", 1, true)
+        or string.find(lower, "lest", 1, true)
+        or string.find(lower, "contrepoids", 1, true)
+        or string.find(lower, "alourdi", 1, true)
+        or string.find(lower, "contondant", 1, true)
+    if isWeighted then
+        if string.find(text, "+8", 1, true) or string.find(lower, "dense", 1, true) then
+            return PC.Data.StoneByItemID[12643], true
+        elseif string.find(text, "+6", 1, true) or string.find(lower, "solid", 1, true) then
+            return PC.Data.StoneByItemID[7965], true
+        elseif string.find(text, "+4", 1, true) or string.find(lower, "lourd", 1, true) or string.find(lower, "heavy", 1, true) then
+            return PC.Data.StoneByItemID[3241], true
+        elseif string.find(text, "+3", 1, true) or string.find(lower, "grossi", 1, true) or string.find(lower, "coarse", 1, true) then
+            return PC.Data.StoneByItemID[3240], true
+        elseif string.find(text, "+2", 1, true) or string.find(lower, "brut", 1, true) or string.find(lower, "rough", 1, true) then
+            return PC.Data.StoneByItemID[3239], true
         end
         return nil, true
     end
@@ -563,6 +657,12 @@ function Apply:Init()
     PC:RegisterEventHandler("UNIT_INVENTORY_CHANGED", function(_, unit)
         if unit == "player" then
             self:PollWeaponEnchants()
+            for _, slotKey in ipairs({ "mh", "oh" }) do
+                local btn = self.stoneButtons[slotKey]
+                if btn and btn.weaponKind ~= self:GetWeaponKind(slotKey) then
+                    self:UpdateStoneButton(slotKey)
+                end
+            end
         end
     end)
 

@@ -44,8 +44,20 @@ Data.DirectRestockItems = {
     },
 }
 
--- Extra Rogue poison-vendor signature items (ensure poison vendor detection on all servers)
+-- Generic vials also sold by Alchemy / Trade Supplies vendors (must NOT trigger poison-vendor detection alone)
+Data.GenericVialItems = {
+    [3371] = true, -- Empty Vial / Fiole vide
+    [3372] = true, -- Leaded Vial / Fiole plombée
+    [8925] = true, -- Crystal Vial / Fiole de cristal
+}
+
+-- Exclusive Rogue poison-vendor signature items (ensure only real poison vendors trigger auto-open & auto-buy)
 Data.VendorTriggerItems = {
+    [2928] = true, -- Dust of Decay / Poussière de décomposition
+    [8924] = true, -- Dust of Deterioration / Poussière de détérioration
+    [2930] = true, -- Essence of Pain / Essence de douleur
+    [8923] = true, -- Essence of Agony / Essence d'agonie
+    [5173] = true, -- Deathweed / Herbe mortelle
     [5140] = true, -- Flash Powder / Poudre éclipsante
     [5530] = true, -- Blinding Powder / Poudre aveuglante (legacy)
     [2931] = true, -- Maiden's Anguish
@@ -237,17 +249,28 @@ Data.Families = {
     },
 }
 
--- Classic Era / WoW Forever Sharpening Stones (ordered from best raid stone to lowest)
+-- Classic Era / WoW Forever Sharpening Stones (sharp weapons) & Weightstones (blunt weapons)
+-- Ordered from best to lowest within each category
 Data.SharpeningStones = {
-    { itemID = 18262, enchantID = 2506, icon = 135252 }, -- Elemental Sharpening Stone (+2% crit)
-    { itemID = 23122, enchantID = 2684, icon = 135249 }, -- Consecrated Sharpening Stone (+100 AP vs Undead)
-    { itemID = 12404, enchantID = 1643, icon = 135252 }, -- Dense Sharpening Stone (+8 dmg)
-    { itemID = 7964,  enchantID = 483,  icon = 135251 }, -- Solid Sharpening Stone (+6 dmg)
-    { itemID = 2871,  enchantID = 14,   icon = 135250 }, -- Heavy Sharpening Stone (+4 dmg)
-    { itemID = 2863,  enchantID = 13,   icon = 135249 }, -- Coarse Sharpening Stone (+3 dmg)
-    { itemID = 2862,  enchantID = 40,   icon = 135248 }, -- Rough Sharpening Stone (+2 dmg)
+    -- Sharpening Stones (Swords, Daggers, Axes, Polearms)
+    { itemID = 18262, enchantID = 2506, icon = 135252, kind = "sharp" }, -- Elemental Sharpening Stone (+2% crit)
+    { itemID = 23122, enchantID = 2684, icon = 135249, kind = "sharp" }, -- Consecrated Sharpening Stone (+100 AP vs Undead)
+    { itemID = 12404, enchantID = 1643, icon = 135252, kind = "sharp" }, -- Dense Sharpening Stone (+8 dmg)
+    { itemID = 7964,  enchantID = 483,  icon = 135251, kind = "sharp" }, -- Solid Sharpening Stone (+6 dmg)
+    { itemID = 2871,  enchantID = 14,   icon = 135250, kind = "sharp" }, -- Heavy Sharpening Stone (+4 dmg)
+    { itemID = 2863,  enchantID = 13,   icon = 135249, kind = "sharp" }, -- Coarse Sharpening Stone (+3 dmg)
+    { itemID = 2862,  enchantID = 40,   icon = 135248, kind = "sharp" }, -- Rough Sharpening Stone (+2 dmg)
+    -- Weightstones / Cailloux (Maces, Staves)
+    { itemID = 12643, enchantID = 1703, icon = 135260, kind = "blunt" }, -- Dense Weightstone (+8 dmg)
+    { itemID = 7965,  enchantID = 484,  icon = 135259, kind = "blunt" }, -- Solid Weightstone (+6 dmg)
+    { itemID = 3241,  enchantID = 21,   icon = 135258, kind = "blunt" }, -- Heavy Weightstone (+4 dmg)
+    { itemID = 3240,  enchantID = 20,   icon = 135257, kind = "blunt" }, -- Coarse Weightstone (+3 dmg)
+    { itemID = 3239,  enchantID = 19,   icon = 135256, kind = "blunt" }, -- Rough Weightstone (+2 dmg)
 }
+Data.WeaponStones = Data.SharpeningStones
 
+Data.SharpStones = {}
+Data.BluntStones = {}
 Data.StoneByItemID = {}
 Data.EnchantToStone = {}
 for idx, stone in ipairs(Data.SharpeningStones) do
@@ -255,6 +278,11 @@ for idx, stone in ipairs(Data.SharpeningStones) do
     Data.StoneByItemID[stone.itemID] = stone
     if stone.enchantID then
         Data.EnchantToStone[stone.enchantID] = stone
+    end
+    if stone.kind == "blunt" then
+        table.insert(Data.BluntStones, stone)
+    else
+        table.insert(Data.SharpStones, stone)
     end
 end
 
@@ -328,9 +356,20 @@ function Data:IsTrackedItem(itemID)
         or self:IsReagent(itemID)
 end
 
--- Highest-priority sharpening stone currently in bags (or nil if none)
-function Data:GetBestBagStone()
-    for _, stone in ipairs(self.SharpeningStones) do
+-- Return compatible stone list for a weapon kind ("sharp", "blunt", or nil for all)
+function Data:GetStonesForKind(kind)
+    if kind == "sharp" then
+        return self.SharpStones
+    elseif kind == "blunt" then
+        return self.BluntStones
+    end
+    return self.SharpeningStones
+end
+
+-- Highest-priority sharpening stone or weightstone currently in bags (or nil if none)
+function Data:GetBestBagStone(kind)
+    local list = self:GetStonesForKind(kind)
+    for _, stone in ipairs(list) do
         local count = PC.GetItemCount(stone.itemID, false, false) or 0
         if count > 0 then
             return stone, count

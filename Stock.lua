@@ -214,6 +214,14 @@ function Stock:CalculateNeeds()
     local totalMissingPoisons = 0
     local totalReagentsToBuy = 0
     local totalCraftableNow = 0
+    local remainingReagents = {}
+
+    local function GetRemainingReagent(itemID)
+        if remainingReagents[itemID] == nil then
+            remainingReagents[itemID] = PC.GetItemCount(itemID, false, false) or 0
+        end
+        return remainingReagents[itemID]
+    end
 
     for _, familyKey in ipairs(PC.Data.FamilyOrder) do
         local current = PC.Data:GetFamilyBagCount(familyKey)
@@ -231,12 +239,13 @@ function Stock:CalculateNeeds()
                 local craftsNeeded = math.ceil(missing / numMade)
 
                 -- Calculate how many crafts are possible right now with reagents in bags
+                -- (reserving shared reagents like Deathweed / Crystal Vials across families)
                 local maxCraftable = craftsNeeded
                 for _, reagent in ipairs(recipe.reagents) do
                     local rawAdd = reagent.count * craftsNeeded
                     rawReagentsNeeded[reagent.itemID] = (rawReagentsNeeded[reagent.itemID] or 0) + rawAdd
 
-                    local have = PC.GetItemCount(reagent.itemID, false, false) or 0
+                    local have = GetRemainingReagent(reagent.itemID)
                     local possible = math.floor(have / reagent.count)
                     if possible < maxCraftable then
                         maxCraftable = possible
@@ -245,6 +254,12 @@ function Stock:CalculateNeeds()
 
                 if maxCraftable < 0 then
                     maxCraftable = 0
+                end
+                if maxCraftable > 0 then
+                    for _, reagent in ipairs(recipe.reagents) do
+                        local used = reagent.count * maxCraftable
+                        remainingReagents[reagent.itemID] = math.max(0, GetRemainingReagent(reagent.itemID) - used)
+                    end
                 end
                 totalCraftableNow = totalCraftableNow + (maxCraftable * numMade)
 
@@ -339,17 +354,23 @@ function Stock:ScanMerchant()
     for i = 1, numItems do
         local itemID = (GetMerchantItemID and GetMerchantItemID(i))
             or PC:GetItemIDFromLink(GetMerchantItemLink(i))
-        if itemID and (PC.Data:IsReagent(itemID) or PC.Data.VendorTriggerItems[itemID]) then
-            local _, _, price, quantity, numAvailable = PC.GetMerchantItemInfo(i)
-            local maxStack = GetMerchantItemMaxStack and GetMerchantItemMaxStack(i) or nil
-            if not maxStack or maxStack < 1 then
-                maxStack = select(8, PC.GetItemInfo(itemID)) or 20
-            end
-            if maxStack < 1 then
-                maxStack = 20
-            end
+        local isReagent = itemID and PC.Data:IsReagent(itemID)
+        local isPoisonSignature = itemID and (
+            PC.Data.VendorTriggerItems[itemID]
+            or (isReagent and not PC.Data.GenericVialItems[itemID])
+        )
 
-            if PC.Data:IsReagent(itemID) then
+        if isReagent or isPoisonSignature then
+            if isReagent then
+                local _, _, price, quantity, numAvailable = PC.GetMerchantItemInfo(i)
+                local maxStack = GetMerchantItemMaxStack and GetMerchantItemMaxStack(i) or nil
+                if not maxStack or maxStack < 1 then
+                    maxStack = select(8, PC.GetItemInfo(itemID)) or 20
+                end
+                if maxStack < 1 then
+                    maxStack = 20
+                end
+
                 self.vendorItems[itemID] = {
                     index = i,
                     itemID = itemID,
@@ -359,8 +380,14 @@ function Stock:ScanMerchant()
                     maxStack = maxStack,
                 }
             end
-            self.atPoisonVendor = true
+            if isPoisonSignature then
+                self.atPoisonVendor = true
+            end
         end
+    end
+
+    if not self.atPoisonVendor then
+        wipe(self.vendorItems)
     end
 
     return self.atPoisonVendor

@@ -107,6 +107,7 @@ end
 
 -- Cross-patch API compatibility wrappers (WoW Forever 1.60.x, Classic Era 1.15.x & TBC Anniversary)
 PC.GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+PC.GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 PC.GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 PC.GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 

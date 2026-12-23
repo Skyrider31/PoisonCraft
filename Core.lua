@@ -49,6 +49,18 @@ PC.Defaults = {
         hudScale = 1.0,
         showStones = true,
         configOpen = false,
+        activeTab = "poisons",
+        openAtAH = true,
+        raidFilter = "all",
+        raidPriceCache = {},
+        lockpickEnabled = true,
+        lockpickMod = "ALT", -- "ALT", "CTRL", "SHIFT", or "NONE"
+        lockpickPos = {
+            point = "CENTER",
+            relativePoint = "CENTER",
+            x = 120,
+            y = -160,
+        },
         hudPos = {
             point = "CENTER",
             relativePoint = "CENTER",
@@ -81,6 +93,8 @@ PC.Defaults = {
             oh = nil,
         },
         learnedRecipes = {},
+        raidConsums = {},
+        raidPendingMail = {},
     },
 }
 
@@ -110,6 +124,31 @@ PC.GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 PC.GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 PC.GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 PC.GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+PC.GetContainerNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+PC.GetContainerItemLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
+
+function PC.GetContainerItemID(bag, slot)
+    if C_Container and C_Container.GetContainerItemID then
+        return C_Container.GetContainerItemID(bag, slot)
+    elseif GetContainerItemID then
+        return GetContainerItemID(bag, slot)
+    end
+    local link = PC.GetContainerItemLink and PC.GetContainerItemLink(bag, slot)
+    return PC:GetItemIDFromLink(link)
+end
+
+function PC.GetContainerItemInfo(bag, slot)
+    if C_Container and C_Container.GetContainerItemInfo then
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        if info then
+            return info.iconFileID, info.stackCount, info.isLocked, info.quality, info.isReadable, info.hasLoot, info.hyperlink, info.isFiltered, info.hasNoValue, info.itemID
+        end
+        return nil
+    elseif GetContainerItemInfo then
+        return GetContainerItemInfo(bag, slot)
+    end
+    return nil
+end
 
 function PC.GetSpellName(spellID)
     if C_Spell and C_Spell.GetSpellName then
@@ -200,9 +239,58 @@ function PC:SetLanguage(lang, silent)
     if self.UI and self.UI.RefreshLocale then
         self.UI:RefreshLocale()
     end
+    if self.Lockpick and self.Lockpick.RefreshLocale then
+        self.Lockpick:RefreshLocale()
+    end
 
     if not silent then
         self:Print(self:L("MSG_LANG_CHANGED"))
+    end
+end
+
+-- Toggle EasyLockpick-style quick lockpicking module
+function PC:ToggleLockpick(forceValue)
+    if not self.db then
+        return
+    end
+    if InCombatLockdown() then
+        self:Print(self:L("MSG_IN_COMBAT"))
+        return
+    end
+    if forceValue ~= nil then
+        self.db.lockpickEnabled = forceValue and true or false
+    else
+        self.db.lockpickEnabled = not (self.db.lockpickEnabled ~= false)
+    end
+    if self.Lockpick and self.Lockpick.RefreshAll then
+        self.Lockpick:RefreshAll()
+    end
+    if self.UI and self.UI.UpdateStockDrawer then
+        self.UI:UpdateStockDrawer()
+    end
+    self:Print(self:L(self.db.lockpickEnabled and "MSG_LOCKPICK_ON" or "MSG_LOCKPICK_OFF"))
+end
+
+-- Cycle direct bag-click modifier: ALT -> CTRL -> SHIFT -> NONE
+function PC:CycleLockpickMod()
+    if not self.db then
+        return
+    end
+    local order = { "ALT", "CTRL", "SHIFT", "NONE" }
+    local cur = self.db.lockpickMod or "ALT"
+    local nextIdx = 1
+    for i, v in ipairs(order) do
+        if v == cur then
+            nextIdx = (i % #order) + 1
+            break
+        end
+    end
+    self.db.lockpickMod = order[nextIdx]
+    if self.Lockpick and self.Lockpick.HideBagOverlay then
+        self.Lockpick:HideBagOverlay()
+    end
+    if self.UI and self.UI.UpdateStockDrawer then
+        self.UI:UpdateStockDrawer()
     end
 end
 
@@ -330,6 +418,12 @@ function PC:ResetPositions()
         x = self.Defaults.DB.configPos.x,
         y = self.Defaults.DB.configPos.y,
     }
+    self.db.lockpickPos = {
+        point = self.Defaults.DB.lockpickPos.point,
+        relativePoint = self.Defaults.DB.lockpickPos.relativePoint,
+        x = self.Defaults.DB.lockpickPos.x,
+        y = self.Defaults.DB.lockpickPos.y,
+    }
     self.db.minimapAngle = self.Defaults.DB.minimapAngle
     self.db.hudScale = self.Defaults.DB.hudScale
     self.db.hudShown = true
@@ -341,6 +435,9 @@ function PC:ResetPositions()
         if self.UI.UpdateStockDrawer then
             self.UI:UpdateStockDrawer()
         end
+    end
+    if self.Lockpick and self.Lockpick.ApplySavedPosition then
+        self.Lockpick:ApplySavedPosition()
     end
 
     self:Print(self:L("MSG_POS_RESET"))
@@ -356,6 +453,12 @@ local function HandleSlashCommand(input)
         if PC.UI and PC.UI.ToggleStockDrawer then
             PC.UI:ToggleStockDrawer()
         end
+    elseif cmd == "raid" or cmd == "hv" or cmd == "ah" then
+        if PC.UI and PC.UI.OpenRaidTab then
+            PC.UI:OpenRaidTab()
+        end
+    elseif cmd == "lockpick" or cmd == "lp" then
+        PC:ToggleLockpick()
     elseif cmd == "bar" or cmd == "hud" then
         if PC.UI and PC.UI.ToggleHUD then
             PC.UI:ToggleHUD()
@@ -390,6 +493,8 @@ local function HandleSlashCommand(input)
     else
         PC:Print(PC:L("HELP_HEADER"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_STOCK"))
+        DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc raid" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_RAID"))
+        DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc lockpick" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_LOCKPICK"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc bar" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_TOGGLE"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc lock" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_LOCK"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc scale [50-200]" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_SCALE"))
@@ -452,6 +557,8 @@ function PC:Initialize()
     SafeInit("Data", self.Data)
     SafeInit("Apply", self.Apply)
     SafeInit("Stock", self.Stock)
+    SafeInit("Raid", self.Raid)
+    SafeInit("Lockpick", self.Lockpick)
     SafeInit("UI", self.UI)
 
     self:Print(self:L("MSG_LOADED"))

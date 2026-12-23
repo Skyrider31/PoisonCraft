@@ -13,8 +13,13 @@ local MINI_HEIGHT = 60
 local MINI_HEIGHT_STONES = 86
 
 local CONFIG_WIDTH = 276
+local RAID_WIDTH = 536
+local RAID_HEIGHT = 566
+local TAB_BAR_HEIGHT = 24
+local CONTENT_TOP_OFFSET = 53 -- 3px top accent + 26px titleBar + 24px tabBar
 local PAD = 8
 local INNER_WIDTH = CONFIG_WIDTH - (PAD * 2) -- 260px
+local RAID_INNER_WIDTH = RAID_WIDTH - (PAD * 2) -- 520px
 local LOGO_TEXTURE = "Interface\\AddOns\\PoisonCraft\\Media\\logo"
 local MINIMAP_TEXTURE = "Interface\\AddOns\\PoisonCraft\\Media\\minimap"
 
@@ -727,18 +732,97 @@ function UI:CreateStockDrawer()
     self.syncDot = syncDot
 
     -- =====================================================================
+    -- Sleek 2-Tab Navigation Bar: [ Poisons ]  [ Conso Raid (HV) ]
+    -- =====================================================================
+    local tabBar = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    tabBar:SetPoint("TOPLEFT", panel, "TOPLEFT", 1, -29)
+    tabBar:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -1, -29)
+    tabBar:SetHeight(TAB_BAR_HEIGHT)
+    tabBar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    SetBgColor(tabBar, C.BG_PANEL)
+
+    local tabSep = tabBar:CreateTexture(nil, "OVERLAY")
+    tabSep:SetColorTexture(C.BORDER[1], C.BORDER[2], C.BORDER[3], 1)
+    tabSep:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", 0, 0)
+    tabSep:SetPoint("BOTTOMRIGHT", tabBar, "BOTTOMRIGHT", 0, 0)
+    tabSep:SetHeight(1)
+
+    local function CreateTabButton(tabKey, labelText)
+        local btn = CreateFrame("Button", nil, tabBar, "BackdropTemplate")
+        btn:SetHeight(TAB_BAR_HEIGHT - 1)
+        btn:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+        SetBgColor(btn, C.BG_PANEL)
+        btn.tabKey = tabKey
+
+        local lbl = btn:CreateFontString(nil, "OVERLAY")
+        lbl:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+        lbl:SetPoint("CENTER", 0, 1)
+        SetColor(lbl, C.TEXT_MUTED)
+        lbl:SetText(labelText or "")
+        btn.label = lbl
+
+        local underline = btn:CreateTexture(nil, "OVERLAY")
+        underline:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 1)
+        underline:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 0, 0)
+        underline:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 0)
+        underline:SetHeight(2)
+        underline:Hide()
+        btn.underline = underline
+
+        btn:SetScript("OnClick", function()
+            UI:SetActiveTab(tabKey)
+        end)
+        btn:SetScript("OnEnter", function(self)
+            if UI.activeTab ~= self.tabKey then
+                SetBgColor(self, C.BG_HOVER)
+                SetColor(self.label, C.TEXT_PRIMARY)
+            end
+        end)
+        btn:SetScript("OnLeave", function(self)
+            if UI.activeTab ~= self.tabKey then
+                SetBgColor(self, C.BG_PANEL)
+                SetColor(self.label, C.TEXT_MUTED)
+            end
+        end)
+        return btn
+    end
+
+    local tabPoisonsBtn = CreateTabButton("poisons", PC:L("TAB_POISONS"))
+    tabPoisonsBtn:SetPoint("TOPLEFT", tabBar, "TOPLEFT", 0, 0)
+    local tabRaidBtn = CreateTabButton("raid", PC:L("TAB_RAID"))
+    tabRaidBtn:SetPoint("TOPRIGHT", tabBar, "TOPRIGHT", 0, 0)
+
+    local tabMidSep = tabBar:CreateTexture(nil, "OVERLAY")
+    tabMidSep:SetColorTexture(C.BORDER[1], C.BORDER[2], C.BORDER[3], 1)
+    tabMidSep:SetPoint("TOP", tabBar, "TOP", 0, -2)
+    tabMidSep:SetPoint("BOTTOM", tabBar, "BOTTOM", 0, 2)
+    tabMidSep:SetWidth(1)
+
+    self.tabBar = tabBar
+    self.tabButtons = {
+        poisons = tabPoisonsBtn,
+        raid = tabRaidBtn,
+    }
+
+    -- Tab 1 Content Container: Poisons Config & Stock
+    local poisonsContent = CreateFrame("Frame", nil, panel)
+    poisonsContent:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -CONTENT_TOP_OFFSET)
+    poisonsContent:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+    self.poisonsTabContent = poisonsContent
+
+    -- =====================================================================
     -- Section 1: Mini-Bar MH / OH Poison Assignment
     -- =====================================================================
-    local weaponsHeader = panel:CreateFontString(nil, "OVERLAY")
+    local weaponsHeader = poisonsContent:CreateFontString(nil, "OVERLAY")
     weaponsHeader:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
-    weaponsHeader:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -36)
+    weaponsHeader:SetPoint("TOPLEFT", poisonsContent, "TOPLEFT", PAD, -7)
     SetColor(weaponsHeader, C.TOXIC)
     weaponsHeader:SetText(PC:L("SECTION_WEAPONS"))
     self.weaponsHeader = weaponsHeader
 
-    local selectorBox = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    local selectorBox = CreateFrame("Frame", nil, poisonsContent, "BackdropTemplate")
     selectorBox:SetSize(INNER_WIDTH, 74)
-    selectorBox:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -51)
+    selectorBox:SetPoint("TOPLEFT", poisonsContent, "TOPLEFT", PAD, -22)
     ApplyBackdrop(selectorBox, C.BG_PANEL, C.BORDER)
 
     self.selectorButtons = { mh = {}, oh = {} }
@@ -813,9 +897,9 @@ function UI:CreateStockDrawer()
     -- =====================================================================
     -- Section 2: Quotas & Auto-Restock
     -- =====================================================================
-    local quotasHeader = panel:CreateFontString(nil, "OVERLAY")
+    local quotasHeader = poisonsContent:CreateFontString(nil, "OVERLAY")
     quotasHeader:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
-    quotasHeader:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, -133)
+    quotasHeader:SetPoint("TOPLEFT", poisonsContent, "TOPLEFT", PAD, -104)
     SetColor(quotasHeader, C.TOXIC)
     quotasHeader:SetText(PC:L("SECTION_QUOTAS"))
     self.quotasHeader = quotasHeader
@@ -823,15 +907,15 @@ function UI:CreateStockDrawer()
     self.quotaRows = {}
     local rowHeight = 25
     local rowGap = 4
-    local rowsStartY = -148
+    local rowsStartY = -119
 
     for idx, familyKey in ipairs(PC.Data.FamilyOrder) do
         local family = PC.Data.Families[familyKey]
         local y = rowsStartY - ((idx - 1) * (rowHeight + rowGap))
 
-        local row = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+        local row = CreateFrame("Frame", nil, poisonsContent, "BackdropTemplate")
         row:SetSize(INNER_WIDTH, rowHeight)
-        row:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
+        row:SetPoint("TOPLEFT", poisonsContent, "TOPLEFT", PAD, y)
         ApplyBackdrop(row, C.BG_PANEL, C.BORDER)
         row:EnableMouse(true)
         row:EnableMouseWheel(true)
@@ -910,9 +994,9 @@ function UI:CreateStockDrawer()
             totalQuotaRows = totalQuotaRows + 1
             local y = rowsStartY - ((totalQuotaRows - 1) * (rowHeight + rowGap))
 
-            local row = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+            local row = CreateFrame("Frame", nil, poisonsContent, "BackdropTemplate")
             row:SetSize(INNER_WIDTH, rowHeight)
-            row:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, y)
+            row:SetPoint("TOPLEFT", poisonsContent, "TOPLEFT", PAD, y)
             ApplyBackdrop(row, C.BG_PANEL, C.BORDER)
             row:EnableMouse(true)
             row:EnableMouseWheel(true)
@@ -980,9 +1064,9 @@ function UI:CreateStockDrawer()
     local afterRowsY = rowsStartY - (totalQuotaRows * (rowHeight + rowGap)) - 4
 
     -- Missing Reagents Panel (dynamically sized)
-    local reagentPanel = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    local reagentPanel = CreateFrame("Frame", nil, poisonsContent, "BackdropTemplate")
     reagentPanel:SetWidth(INNER_WIDTH)
-    reagentPanel:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD, afterRowsY)
+    reagentPanel:SetPoint("TOPLEFT", poisonsContent, "TOPLEFT", PAD, afterRowsY)
     ApplyBackdrop(reagentPanel, C.BG_PANEL, C.BORDER)
     self.reagentPanel = reagentPanel
     self.reagentPanelTopY = afterRowsY
@@ -998,34 +1082,54 @@ function UI:CreateStockDrawer()
     self.reagentLinePool = {}
 
     -- Checkboxes: Auto-buy at vendor + Show mini-bar + Lock mini-bar
-    local autoBuyRow = CreateDarkCheckbox(panel, INNER_WIDTH, PC:L("STOCK_AUTOBUY_LABEL"), function()
+    local autoBuyRow = CreateDarkCheckbox(poisonsContent, INNER_WIDTH, PC:L("STOCK_AUTOBUY_LABEL"), function()
         PC:ToggleAutoBuy()
     end, "STOCK_AUTOBUY_TIP")
     autoBuyRow:SetPoint("TOPLEFT", reagentPanel, "BOTTOMLEFT", 0, -6)
     self.autoBuyRow = autoBuyRow
 
-    local showBarRow = CreateDarkCheckbox(panel, INNER_WIDTH, PC:L("STOCK_SHOWBAR_LABEL"), function()
+    local showBarRow = CreateDarkCheckbox(poisonsContent, INNER_WIDTH, PC:L("STOCK_SHOWBAR_LABEL"), function()
         UI:ToggleHUD()
     end, "STOCK_SHOWBAR_TIP")
     showBarRow:SetPoint("TOPLEFT", autoBuyRow, "BOTTOMLEFT", 0, -2)
     self.showBarRow = showBarRow
 
-    local showStonesRow = CreateDarkCheckbox(panel, INNER_WIDTH, PC:L("STOCK_STONES_LABEL"), function()
+    local showStonesRow = CreateDarkCheckbox(poisonsContent, INNER_WIDTH, PC:L("STOCK_STONES_LABEL"), function()
         PC:ToggleShowStones()
     end, "STOCK_STONES_TIP")
     showStonesRow:SetPoint("TOPLEFT", showBarRow, "BOTTOMLEFT", 0, -2)
     self.showStonesRow = showStonesRow
 
-    local lockRow = CreateDarkCheckbox(panel, INNER_WIDTH, PC:L("STOCK_LOCK_LABEL"), function()
+    local lockRow = CreateDarkCheckbox(poisonsContent, INNER_WIDTH, PC:L("STOCK_LOCK_LABEL"), function()
         PC:ToggleHUDLock()
     end, "STOCK_LOCK_TIP")
     lockRow:SetPoint("TOPLEFT", showStonesRow, "BOTTOMLEFT", 0, -2)
     self.lockRow = lockRow
 
+    -- Quick Lockpicking toggle + direct bag-click modifier selector (Alt / Ctrl / Shift / Off)
+    local lockpickRow = CreateDarkCheckbox(poisonsContent, INNER_WIDTH - 68, PC:L("STOCK_LOCKPICK_LABEL"), function()
+        PC:ToggleLockpick()
+    end, "STOCK_LOCKPICK_TIP")
+    lockpickRow:SetPoint("TOPLEFT", lockRow, "BOTTOMLEFT", 0, -2)
+    self.lockpickRow = lockpickRow
+
+    local lockpickModBtn = CreateDarkButton(poisonsContent, 64, 18, "Alt", 9)
+    lockpickModBtn:SetPoint("RIGHT", lockRow, "RIGHT", 0, -22)
+    SetColor(lockpickModBtn.label, C.TOXIC)
+    lockpickModBtn:SetScript("OnClick", function()
+        PC:CycleLockpickMod()
+    end)
+    lockpickModBtn.onEnterTooltip = function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(PC:L("STOCK_LOCKPICK_MOD_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], 1, true)
+        GameTooltip:Show()
+    end
+    self.lockpickModBtn = lockpickModBtn
+
     -- Floating Mini-Bar Scale Modifier (Dark Rogue custom slider + +/- + wheel + right-click reset)
-    local scaleBox = CreateFrame("Frame", nil, panel, "BackdropTemplate")
+    local scaleBox = CreateFrame("Frame", nil, poisonsContent, "BackdropTemplate")
     scaleBox:SetSize(INNER_WIDTH, 40)
-    scaleBox:SetPoint("TOPLEFT", lockRow, "BOTTOMLEFT", 0, -6)
+    scaleBox:SetPoint("TOPLEFT", lockpickRow, "BOTTOMLEFT", 0, -6)
     ApplyBackdrop(scaleBox, C.BG_PANEL, C.BORDER)
     scaleBox:EnableMouse(true)
     scaleBox:EnableMouseWheel(true)
@@ -1181,7 +1285,7 @@ function UI:CreateStockDrawer()
     -- Footer Action Buttons (Buy Reagents & Craft (X))
     local btnWidth = math.floor((INNER_WIDTH - 6) / 2) -- 127px
 
-    local buyBtn = CreateDarkButton(panel, btnWidth, 26, PC:L("BTN_BUY"), 10)
+    local buyBtn = CreateDarkButton(poisonsContent, btnWidth, 26, PC:L("BTN_BUY"), 10)
     buyBtn:SetPoint("TOPLEFT", scaleBox, "BOTTOMLEFT", 0, -6)
     buyBtn:SetScript("OnClick", function()
         PC.Stock:BuyMissingReagents(true)
@@ -1197,7 +1301,7 @@ function UI:CreateStockDrawer()
     end
     self.buyBtn = buyBtn
 
-    local craftBtn = CreateDarkButton(panel, btnWidth, 26, PC:L("BTN_CRAFT", 0), 10, "SecureActionButtonTemplate")
+    local craftBtn = CreateDarkButton(poisonsContent, btnWidth, 26, PC:L("BTN_CRAFT", 0), 10, "SecureActionButtonTemplate")
     craftBtn:SetPoint("LEFT", buyBtn, "RIGHT", 6, 0)
     craftBtn.onEnterTooltip = function(self)
         local needs = PC.Stock:CalculateNeeds()
@@ -1231,6 +1335,13 @@ function UI:CreateStockDrawer()
     self.craftBtn = craftBtn
 
     self.stockDrawer = panel
+
+    -- Tab 2 Content Container: Raid Consumables (Auction House)
+    self:CreateRaidTab(panel)
+
+    -- Restore saved active tab
+    local initialTab = (PC.db and PC.db.activeTab == "raid") and "raid" or "poisons"
+    self:SetActiveTab(initialTab, true)
 end
 
 function UI:UpdateWeaponSelectors()
@@ -1401,6 +1512,24 @@ function UI:UpdateStockDrawer()
     self.showBarRow:SetCheckedVisual(self.hud and self.hud:IsShown())
     self.showStonesRow:SetCheckedVisual(not (PC.db and PC.db.showStones == false))
     self.lockRow:SetCheckedVisual(PC.db and PC.db.hudLocked)
+    if self.lockpickRow then
+        local lpOn = not (PC.db and PC.db.lockpickEnabled == false)
+        self.lockpickRow:SetCheckedVisual(lpOn)
+        if self.lockpickModBtn then
+            local mod = (PC.db and PC.db.lockpickMod) or "ALT"
+            local modText = (mod == "NONE") and "Off" or (mod == "SHIFT" and "Shift" or (mod == "CTRL" and "Ctrl" or "Alt"))
+            self.lockpickModBtn.label:SetText(modText)
+            if lpOn and mod ~= "NONE" then
+                self.lockpickModBtn.activeBorder = C.BORDER
+                SetBorderColor(self.lockpickModBtn, C.BORDER)
+                SetColor(self.lockpickModBtn.label, C.TOXIC)
+            else
+                self.lockpickModBtn.activeBorder = C.BORDER
+                SetBorderColor(self.lockpickModBtn, C.BORDER)
+                SetColor(self.lockpickModBtn.label, C.TEXT_DIM)
+            end
+        end
+    end
     self:UpdateScaleControl()
 
     -- Buy Reagents button state
@@ -1432,9 +1561,15 @@ function UI:UpdateStockDrawer()
         SetColor(self.craftBtn.label, C.TEXT_DIM)
     end
 
-    -- Resize config window tightly around dynamic contents
-    local totalHeight = math.abs(self.reagentPanelTopY) + reagentPanelHeight + 6 + 20 + 2 + 20 + 2 + 20 + 2 + 20 + 6 + 40 + 6 + 26 + PAD
-    self.stockDrawer:SetHeight(totalHeight)
+    -- Resize config window tightly around dynamic contents (when Poisons tab is active)
+    local poisonsContentHeight = math.abs(self.reagentPanelTopY) + reagentPanelHeight + 6 + 20 + 2 + 20 + 2 + 20 + 2 + 20 + 2 + 20 + 6 + 40 + 6 + 26 + PAD
+    self.poisonsTotalHeight = CONTENT_TOP_OFFSET + poisonsContentHeight
+    if self.activeTab ~= "raid" and not InCombatLockdown() then
+        self.stockDrawer:SetSize(CONFIG_WIDTH, self.poisonsTotalHeight)
+    end
+    if self.activeTab == "raid" and self.UpdateRaidTab then
+        self:UpdateRaidTab()
+    end
 end
 
 function UI:UpdateScaleControl()
@@ -1578,6 +1713,1281 @@ function UI:ToggleHUD()
     self:SetHUDShown(not isShown)
 end
 
+-- =========================================================================
+-- 2B. Raid Consumables Tab (Auction House Checker & Manual Refill)
+-- =========================================================================
+local RAID_SCROLL_WIDTH = RAID_INNER_WIDTH - 14 -- 506px (leaves 14px for sleek scrollbar)
+local RAID_CAT_HEIGHT = 20
+local RAID_ROW_HEIGHT = 24
+local RAID_ROW_GAP = 2
+local RAID_FOOTER_HEIGHT = 54
+local RAID_CONFIRM_HEIGHT = 56
+
+function UI:SetActiveTab(tabKey, silent)
+    if tabKey ~= "raid" then
+        tabKey = "poisons"
+    end
+    if not silent and InCombatLockdown() then
+        PC:Print(PC:L("MSG_IN_COMBAT"))
+        return
+    end
+
+    self.activeTab = tabKey
+    if PC.db then
+        PC.db.activeTab = tabKey
+    end
+
+    local isRaid = (tabKey == "raid")
+    if self.poisonsTabContent then
+        if isRaid then
+            self.poisonsTabContent:Hide()
+        else
+            self.poisonsTabContent:Show()
+        end
+    end
+    if self.raidTabContent then
+        if isRaid then
+            self.raidTabContent:Show()
+        else
+            self.raidTabContent:Hide()
+        end
+    end
+
+    local targetW = isRaid and RAID_WIDTH or CONFIG_WIDTH
+    local targetH = isRaid and RAID_HEIGHT or (self.poisonsTotalHeight or 420)
+    if self.stockDrawer and not InCombatLockdown() then
+        self.stockDrawer:SetSize(targetW, targetH)
+    end
+
+    -- Resize equal-width tab buttons to fill the new window width cleanly
+    if self.tabButtons then
+        local halfW = math.floor((targetW - 2) / 2)
+        for key, btn in pairs(self.tabButtons) do
+            btn:SetWidth(halfW)
+            local active = (key == tabKey)
+            if active then
+                SetBgColor(btn, C.BG_MAIN)
+                SetColor(btn.label, C.TOXIC)
+                btn.underline:Show()
+            else
+                SetBgColor(btn, C.BG_PANEL)
+                SetColor(btn.label, C.TEXT_MUTED)
+                btn.underline:Hide()
+            end
+        end
+    end
+
+    if isRaid then
+        self:UpdateRaidTab()
+    else
+        self:UpdateStockDrawer()
+    end
+end
+
+function UI:CreateRaidTab(panel)
+    local content = CreateFrame("Frame", nil, panel)
+    content:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -CONTENT_TOP_OFFSET)
+    content:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+    content:Hide()
+    self.raidTabContent = content
+
+    -- ---------------------------------------------------------------------
+    -- Top Bar Row 1: AH Connection Status + "Open at AH" Toggle
+    -- ---------------------------------------------------------------------
+    local statusBar = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    statusBar:SetSize(RAID_INNER_WIDTH, 24)
+    statusBar:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -8)
+    ApplyBackdrop(statusBar, C.BG_PANEL, C.BORDER)
+
+    local ahDot = CreateFrame("Frame", nil, statusBar, "BackdropTemplate")
+    ahDot:SetSize(8, 8)
+    ahDot:SetPoint("LEFT", statusBar, "LEFT", 8, 0)
+    ApplyBackdrop(ahDot, C.TEXT_DIM, C.BORDER)
+    self.raidAhDot = ahDot
+
+    local ahStatusText = statusBar:CreateFontString(nil, "OVERLAY")
+    ahStatusText:SetFont(STANDARD_TEXT_FONT, 10, "")
+    ahStatusText:SetPoint("LEFT", ahDot, "RIGHT", 6, 0)
+    ahStatusText:SetPoint("RIGHT", statusBar, "RIGHT", -122, 0)
+    ahStatusText:SetJustifyH("LEFT")
+    ahStatusText:SetWordWrap(false)
+    SetColor(ahStatusText, C.TEXT_MUTED)
+    self.raidAhStatusText = ahStatusText
+
+    local openAtAHRow = CreateDarkCheckbox(statusBar, 114, PC:L("RAID_OPEN_AT_AH"), function()
+        if PC.db then
+            PC.db.openAtAH = not (PC.db.openAtAH ~= false)
+            UI:UpdateRaidTab()
+        end
+    end, "RAID_OPEN_AT_AH_TIP")
+    openAtAHRow:SetPoint("RIGHT", statusBar, "RIGHT", -4, 0)
+    openAtAHRow.label:SetFont(STANDARD_TEXT_FONT, 10, "")
+    self.raidOpenAtAHRow = openAtAHRow
+
+    -- ---------------------------------------------------------------------
+    -- Top Bar Row 2: Filter Pills (All / Selected / Missing) + Clear Mail
+    -- ---------------------------------------------------------------------
+    local filterBar = CreateFrame("Frame", nil, content)
+    filterBar:SetSize(RAID_INNER_WIDTH, 20)
+    filterBar:SetPoint("TOPLEFT", statusBar, "BOTTOMLEFT", 0, -5)
+    self.raidFilterBar = filterBar
+
+    self.raidFilterButtons = {}
+    local filterOrder = {
+        { key = "all",      labelKey = "RAID_FILTER_ALL",      width = 58 },
+        { key = "selected", labelKey = "RAID_FILTER_SELECTED", width = 76 },
+        { key = "missing",  labelKey = "RAID_FILTER_MISSING",  width = 80 },
+    }
+    local fx = 0
+    for _, fInfo in ipairs(filterOrder) do
+        local fbtn = CreateDarkButton(filterBar, fInfo.width, 19, PC:L(fInfo.labelKey), 10)
+        fbtn:SetPoint("LEFT", filterBar, "LEFT", fx, 0)
+        fbtn.filterKey = fInfo.key
+        fbtn.labelKey = fInfo.labelKey
+        fbtn:SetScript("OnClick", function()
+            if PC.db then
+                PC.db.raidFilter = fInfo.key
+            end
+            UI:UpdateRaidTab()
+        end)
+        self.raidFilterButtons[fInfo.key] = fbtn
+        fx = fx + fInfo.width + 4
+    end
+
+    local clearMailBtn = CreateDarkButton(filterBar, 116, 19, PC:L("RAID_BTN_CLEAR_MAIL", 0), 9)
+    clearMailBtn:SetPoint("RIGHT", filterBar, "RIGHT", 0, 0)
+    clearMailBtn.hoverBorder = C.AMBER
+    SetColor(clearMailBtn.label, C.AMBER)
+    clearMailBtn:SetScript("OnClick", function()
+        if PC.Raid then
+            PC.Raid:ClearPendingMail()
+        end
+    end)
+    clearMailBtn.onEnterTooltip = function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(PC:L("RAID_BTN_CLEAR_MAIL_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], 1, true)
+        GameTooltip:Show()
+    end
+    clearMailBtn:Hide()
+    self.raidClearMailBtn = clearMailBtn
+
+    -- ---------------------------------------------------------------------
+    -- Conflict Error Banner (shown ONLY when non-stackable conflict exists)
+    -- ---------------------------------------------------------------------
+    local conflictBanner = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    conflictBanner:SetSize(RAID_INNER_WIDTH, 24)
+    conflictBanner:SetPoint("TOPLEFT", filterBar, "BOTTOMLEFT", 0, -5)
+    ApplyBackdrop(conflictBanner, { 0.22, 0.04, 0.04, 0.96 }, C.RED)
+    conflictBanner:Hide()
+
+    local conflictText = conflictBanner:CreateFontString(nil, "OVERLAY")
+    conflictText:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    conflictText:SetPoint("LEFT", conflictBanner, "LEFT", 8, 0)
+    conflictText:SetPoint("RIGHT", conflictBanner, "RIGHT", -8, 0)
+    conflictText:SetJustifyH("LEFT")
+    conflictText:SetWordWrap(false)
+    SetColor(conflictText, C.RED)
+    conflictBanner.text = conflictText
+    self.raidConflictBanner = conflictBanner
+
+    -- ---------------------------------------------------------------------
+    -- Column Headers Strip
+    -- ---------------------------------------------------------------------
+    local colHeader = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    colHeader:SetSize(RAID_INNER_WIDTH, 18)
+    colHeader:SetPoint("TOPLEFT", filterBar, "BOTTOMLEFT", 0, -5)
+    ApplyBackdrop(colHeader, C.BG_PANEL, C.BORDER)
+    self.raidColHeader = colHeader
+
+    local colItem = colHeader:CreateFontString(nil, "OVERLAY")
+    colItem:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+    colItem:SetPoint("LEFT", colHeader, "LEFT", 26, 0)
+    SetColor(colItem, C.TEXT_MUTED)
+    colItem:SetText(PC:L("RAID_COL_ITEM"))
+    self.raidColItem = colItem
+
+    local colStock = colHeader:CreateFontString(nil, "OVERLAY")
+    colStock:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+    colStock:SetPoint("LEFT", colHeader, "LEFT", 260, 0)
+    colStock:SetWidth(110)
+    colStock:SetJustifyH("CENTER")
+    SetColor(colStock, C.TEXT_MUTED)
+    colStock:SetText(PC:L("RAID_COL_STOCK"))
+    self.raidColStock = colStock
+
+    local colPrice = colHeader:CreateFontString(nil, "OVERLAY")
+    colPrice:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+    colPrice:SetPoint("LEFT", colHeader, "LEFT", 374, 0)
+    colPrice:SetWidth(72)
+    colPrice:SetJustifyH("RIGHT")
+    SetColor(colPrice, C.TEXT_MUTED)
+    colPrice:SetText(PC:L("RAID_COL_PRICE"))
+    self.raidColPrice = colPrice
+
+    local colAction = colHeader:CreateFontString(nil, "OVERLAY")
+    colAction:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+    colAction:SetPoint("LEFT", colHeader, "LEFT", 452, 0)
+    colAction:SetWidth(50)
+    colAction:SetJustifyH("CENTER")
+    SetColor(colAction, C.TEXT_MUTED)
+    colAction:SetText(PC:L("RAID_COL_ACTION"))
+    self.raidColAction = colAction
+
+    -- ---------------------------------------------------------------------
+    -- Footer Summary & Main Actions (Scan AH + Refill Table)
+    -- ---------------------------------------------------------------------
+    local footer = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    footer:SetSize(RAID_INNER_WIDTH, RAID_FOOTER_HEIGHT)
+    footer:SetPoint("BOTTOMLEFT", content, "BOTTOMLEFT", PAD, PAD)
+    ApplyBackdrop(footer, C.BG_PANEL, C.BORDER)
+    self.raidFooter = footer
+
+    local summaryLine1 = footer:CreateFontString(nil, "OVERLAY")
+    summaryLine1:SetFont(STANDARD_TEXT_FONT, 10, "")
+    summaryLine1:SetPoint("TOPLEFT", footer, "TOPLEFT", 8, -9)
+    summaryLine1:SetPoint("RIGHT", footer, "RIGHT", -232, 0)
+    summaryLine1:SetJustifyH("LEFT")
+    summaryLine1:SetWordWrap(false)
+    SetColor(summaryLine1, C.TEXT_PRIMARY)
+    self.raidSummaryLine1 = summaryLine1
+
+    local summaryLine2 = footer:CreateFontString(nil, "OVERLAY")
+    summaryLine2:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    summaryLine2:SetPoint("BOTTOMLEFT", footer, "BOTTOMLEFT", 8, 9)
+    summaryLine2:SetPoint("RIGHT", footer, "RIGHT", -232, 0)
+    summaryLine2:SetJustifyH("LEFT")
+    summaryLine2:SetWordWrap(false)
+    SetColor(summaryLine2, C.TOXIC)
+    self.raidSummaryLine2 = summaryLine2
+
+    local refillTableBtn = CreateDarkButton(footer, 128, 28, PC:L("RAID_BTN_REFILL_TABLE"), 10)
+    refillTableBtn:SetPoint("RIGHT", footer, "RIGHT", -6, 0)
+    refillTableBtn:SetScript("OnClick", function()
+        if PC.Raid then
+            PC.Raid:BeginTableRefill()
+        end
+    end)
+    refillTableBtn.onEnterTooltip = function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local summary = PC.Raid and PC.Raid:CalculateSummary()
+        if summary and summary.conflicts.hasConflicts then
+            GameTooltip:AddLine(
+                PC:L("RAID_CONFLICT_BANNER", summary.conflicts.summaryText),
+                C.RED[1], C.RED[2], C.RED[3], true
+            )
+        else
+            GameTooltip:AddLine(PC:L("RAID_BTN_REFILL_TABLE_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], true)
+        end
+        GameTooltip:Show()
+    end
+    self.raidRefillTableBtn = refillTableBtn
+
+    local scanBtn = CreateDarkButton(footer, 88, 28, PC:L("RAID_BTN_SCAN"), 10)
+    scanBtn:SetPoint("RIGHT", refillTableBtn, "LEFT", -6, 0)
+    scanBtn:SetScript("OnClick", function()
+        if not PC.Raid then
+            return
+        end
+        if PC.Raid.scanState.active then
+            PC.Raid:StopScan(false)
+        else
+            local mode = IsShiftKeyDown() and "all" or "needed"
+            PC.Raid:StartScan(mode, false)
+        end
+    end)
+    scanBtn.onEnterTooltip = function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(PC:L("RAID_BTN_SCAN_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], 1, true)
+        GameTooltip:Show()
+    end
+    self.raidScanBtn = scanBtn
+
+    -- ---------------------------------------------------------------------
+    -- Dynamic Manual Confirmation Bar (NEVER auto-buys!)
+    -- ---------------------------------------------------------------------
+    local confirmBar = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    confirmBar:SetSize(RAID_INNER_WIDTH, RAID_CONFIRM_HEIGHT)
+    confirmBar:SetPoint("BOTTOMLEFT", footer, "TOPLEFT", 0, 5)
+    ApplyBackdrop(confirmBar, { 0.06, 0.10, 0.07, 0.98 }, C.VENOM)
+    confirmBar:Hide()
+    self.raidConfirmBar = confirmBar
+
+    local confirmIcon = confirmBar:CreateTexture(nil, "ARTWORK")
+    confirmIcon:SetSize(22, 22)
+    confirmIcon:SetPoint("TOPLEFT", confirmBar, "TOPLEFT", 8, -8)
+    confirmIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    confirmBar.icon = confirmIcon
+
+    local confirmTitle = confirmBar:CreateFontString(nil, "OVERLAY")
+    confirmTitle:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
+    confirmTitle:SetPoint("TOPLEFT", confirmIcon, "TOPRIGHT", 7, -1)
+    confirmTitle:SetPoint("RIGHT", confirmBar, "RIGHT", -206, 0)
+    confirmTitle:SetJustifyH("LEFT")
+    confirmTitle:SetWordWrap(false)
+    SetColor(confirmTitle, C.TEXT_PRIMARY)
+    confirmBar.title = confirmTitle
+
+    local confirmSub = confirmBar:CreateFontString(nil, "OVERLAY")
+    confirmSub:SetFont(STANDARD_TEXT_FONT, 10, "")
+    confirmSub:SetPoint("BOTTOMLEFT", confirmBar, "BOTTOMLEFT", 8, 8)
+    confirmSub:SetPoint("RIGHT", confirmBar, "RIGHT", -206, 0)
+    confirmSub:SetJustifyH("LEFT")
+    confirmSub:SetWordWrap(false)
+    SetColor(confirmSub, C.TOXIC)
+    confirmBar.sub = confirmSub
+
+    local cancelBtn = CreateDarkButton(confirmBar, 54, 24, PC:L("RAID_CONFIRM_BTN_CANCEL"), 10)
+    cancelBtn:SetPoint("RIGHT", confirmBar, "RIGHT", -6, 0)
+    cancelBtn.hoverBorder = C.RED
+    cancelBtn:SetScript("OnClick", function()
+        if PC.Raid then
+            PC.Raid:CancelPurchase()
+        end
+    end)
+    confirmBar.cancelBtn = cancelBtn
+
+    local skipBtn = CreateDarkButton(confirmBar, 52, 24, PC:L("RAID_CONFIRM_BTN_SKIP"), 10)
+    skipBtn:SetPoint("RIGHT", cancelBtn, "LEFT", -4, 0)
+    skipBtn.hoverBorder = C.AMBER
+    skipBtn:SetScript("OnClick", function()
+        if PC.Raid then
+            PC.Raid:SkipCurrentPurchase()
+        end
+    end)
+    confirmBar.skipBtn = skipBtn
+
+    local buyConfirmBtn = CreateDarkButton(confirmBar, 82, 24, PC:L("RAID_CONFIRM_BTN_BUY"), 10)
+    buyConfirmBtn:SetPoint("RIGHT", skipBtn, "LEFT", -4, 0)
+    buyConfirmBtn:SetScript("OnClick", function()
+        if PC.Raid then
+            PC.Raid:ConfirmCurrentPurchase()
+        end
+    end)
+    confirmBar.buyConfirmBtn = buyConfirmBtn
+
+    -- ---------------------------------------------------------------------
+    -- Custom Dark Rogue Scrollable Table (Zero Blizzard Templates!)
+    -- ---------------------------------------------------------------------
+    local scrollContainer = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    scrollContainer:SetPoint("TOPLEFT", colHeader, "BOTTOMLEFT", 0, -2)
+    scrollContainer:SetPoint("BOTTOMRIGHT", footer, "TOPRIGHT", 0, 5)
+    ApplyBackdrop(scrollContainer, C.BG_MAIN, C.BORDER)
+    self.raidScrollContainer = scrollContainer
+
+    local scrollFrame = CreateFrame("ScrollFrame", "PoisonCraftRaidScrollFrame", scrollContainer)
+    scrollFrame:SetPoint("TOPLEFT", scrollContainer, "TOPLEFT", 2, -2)
+    scrollFrame:SetPoint("BOTTOMRIGHT", scrollContainer, "BOTTOMRIGHT", -12, 2)
+    scrollFrame:EnableMouseWheel(true)
+    self.raidScrollFrame = scrollFrame
+
+    local scrollChild = CreateFrame("Frame", nil, scrollFrame)
+    scrollChild:SetWidth(RAID_SCROLL_WIDTH)
+    scrollChild:SetHeight(1)
+    scrollFrame:SetScrollChild(scrollChild)
+    self.raidScrollChild = scrollChild
+
+    -- Custom thin dark vertical scrollbar
+    local scrollBar = CreateFrame("Slider", nil, scrollContainer, "BackdropTemplate")
+    scrollBar:SetOrientation("VERTICAL")
+    scrollBar:SetPoint("TOPRIGHT", scrollContainer, "TOPRIGHT", -2, -2)
+    scrollBar:SetPoint("BOTTOMRIGHT", scrollContainer, "BOTTOMRIGHT", -2, 2)
+    scrollBar:SetWidth(8)
+    scrollBar:SetMinMaxValues(0, 0)
+    scrollBar:SetValueStep(1)
+    scrollBar:SetValue(0)
+    ApplyBackdrop(scrollBar, C.BG_PANEL, C.BORDER)
+
+    local thumb = scrollBar:CreateTexture(nil, "OVERLAY")
+    thumb:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.75)
+    thumb:SetSize(6, 36)
+    scrollBar:SetThumbTexture(thumb)
+    scrollBar.thumb = thumb
+
+    scrollBar:SetScript("OnValueChanged", function(_, value)
+        scrollFrame:SetVerticalScroll(value or 0)
+    end)
+
+    scrollFrame:SetScript("OnMouseWheel", function(_, delta)
+        local minV, maxV = scrollBar:GetMinMaxValues()
+        if maxV <= minV then
+            return
+        end
+        local cur = scrollBar:GetValue() or 0
+        local step = (RAID_ROW_HEIGHT + RAID_ROW_GAP) * 2
+        local nextV = math.max(minV, math.min(maxV, cur - (delta * step)))
+        scrollBar:SetValue(nextV)
+    end)
+
+    scrollFrame:SetScript("OnSizeChanged", function(_, _, h)
+        if not (UI.raidScrollChild and UI.raidScrollBar) then
+            return
+        end
+        local contentH = UI.raidScrollChild:GetHeight() or 1
+        local viewH = (h and h >= 50) and h or 330
+        local maxS = math.max(0, contentH - viewH)
+        UI.raidScrollBar:SetMinMaxValues(0, maxS)
+        local curS = UI.raidScrollBar:GetValue() or 0
+        if curS > maxS then
+            UI.raidScrollBar:SetValue(maxS)
+        end
+        if maxS <= 0 then
+            UI.raidScrollBar.thumb:Hide()
+        else
+            UI.raidScrollBar.thumb:Show()
+        end
+    end)
+
+    self.raidScrollBar = scrollBar
+    self.raidCatPool = {}
+    self.raidRowPool = {}
+
+    -- Compact Rogue Flask Auto-Detection & Guide Hint Box (shown inside the Flasks category)
+    local flaskHint = CreateFrame("Frame", nil, scrollChild, "BackdropTemplate")
+    flaskHint:SetSize(RAID_SCROLL_WIDTH - 4, 36)
+    ApplyBackdrop(flaskHint, { 0.055, 0.088, 0.068, 0.96 }, C.BORDER)
+    flaskHint:EnableMouse(true)
+    flaskHint:Hide()
+
+    local fhBar = flaskHint:CreateTexture(nil, "OVERLAY")
+    fhBar:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.9)
+    fhBar:SetPoint("TOPLEFT", flaskHint, "TOPLEFT", 1, -1)
+    fhBar:SetPoint("BOTTOMLEFT", flaskHint, "BOTTOMLEFT", 1, 1)
+    fhBar:SetWidth(2)
+
+    local fhApplyBtn = CreateDarkButton(flaskHint, 54, 22, PC:L("RAID_FLASK_BTN_APPLY"), 9)
+    fhApplyBtn:SetPoint("RIGHT", flaskHint, "RIGHT", -5, 0)
+    fhApplyBtn.activeBorder = C.VENOM
+    SetBorderColor(fhApplyBtn, C.VENOM)
+    SetColor(fhApplyBtn.label, C.TOXIC)
+    fhApplyBtn:SetScript("OnClick", function()
+        if PC.Raid then
+            PC.Raid:ApplyRecommendedFlask()
+        end
+    end)
+    fhApplyBtn.onEnterTooltip = function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(PC:L("RAID_FLASK_BTN_APPLY_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], 1, true)
+        GameTooltip:Show()
+    end
+    flaskHint.applyBtn = fhApplyBtn
+
+    local fhLine1 = flaskHint:CreateFontString(nil, "OVERLAY")
+    fhLine1:SetFont(STANDARD_TEXT_FONT, 9, "")
+    fhLine1:SetPoint("TOPLEFT", flaskHint, "TOPLEFT", 7, -5)
+    fhLine1:SetPoint("RIGHT", fhApplyBtn, "LEFT", -6, 0)
+    fhLine1:SetJustifyH("LEFT")
+    fhLine1:SetWordWrap(false)
+    SetColor(fhLine1, C.TEXT_PRIMARY)
+    flaskHint.line1 = fhLine1
+
+    local fhLine2 = flaskHint:CreateFontString(nil, "OVERLAY")
+    fhLine2:SetFont(STANDARD_TEXT_FONT, 9, "")
+    fhLine2:SetPoint("BOTTOMLEFT", flaskHint, "BOTTOMLEFT", 7, 5)
+    fhLine2:SetPoint("RIGHT", fhApplyBtn, "LEFT", -6, 0)
+    fhLine2:SetJustifyH("LEFT")
+    fhLine2:SetWordWrap(false)
+    SetColor(fhLine2, C.TEXT_MUTED)
+    flaskHint.line2 = fhLine2
+
+    flaskHint:SetScript("OnEnter", function(self)
+        SetBorderColor(self, C.VENOM)
+        local rec = PC.Raid and PC.Raid:GetRecommendedFlask()
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(PC:L("RAID_FLASK_HINT_TIP_T"), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+        if rec then
+            GameTooltip:AddLine(
+                PC:L("RAID_FLASK_HINT_TIP_STATS", rec.hitPct, rec.expPct),
+                C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], true
+            )
+            GameTooltip:AddLine(
+                PC:L("RAID_FLASK_HINT_TIP_REC", rec.fullName),
+                C.VENOM[1], C.VENOM[2], C.VENOM[3], true
+            )
+            GameTooltip:AddLine(" ")
+        end
+        GameTooltip:AddLine(PC:L("RAID_FLASK_HINT_TIP_1"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], true)
+        GameTooltip:AddLine(PC:L("RAID_FLASK_HINT_TIP_2"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], true)
+        GameTooltip:AddLine(PC:L("RAID_FLASK_HINT_TIP_3"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], true)
+        GameTooltip:AddLine(PC:L("RAID_FLASK_HINT_TIP_4"), C.AMBER[1], C.AMBER[2], C.AMBER[3], true)
+        GameTooltip:Show()
+    end)
+    flaskHint:SetScript("OnLeave", function(self)
+        SetBorderColor(self, C.BORDER)
+        GameTooltip:Hide()
+    end)
+    self.raidFlaskHint = flaskHint
+end
+
+function UI:GetOrCreateRaidCategoryHeader(index)
+    local hdr = self.raidCatPool[index]
+    if hdr then
+        return hdr
+    end
+
+    hdr = CreateFrame("Frame", nil, self.raidScrollChild, "BackdropTemplate")
+    hdr:SetSize(RAID_SCROLL_WIDTH - 4, RAID_CAT_HEIGHT)
+    ApplyBackdrop(hdr, { 0.065, 0.082, 0.094, 0.95 }, C.BORDER)
+    hdr:EnableMouse(true)
+
+    local leftBar = hdr:CreateTexture(nil, "OVERLAY")
+    leftBar:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.85)
+    leftBar:SetPoint("TOPLEFT", hdr, "TOPLEFT", 1, -1)
+    leftBar:SetPoint("BOTTOMLEFT", hdr, "BOTTOMLEFT", 1, 1)
+    leftBar:SetWidth(2)
+    hdr.leftBar = leftBar
+
+    local title = hdr:CreateFontString(nil, "OVERLAY")
+    title:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    title:SetPoint("LEFT", hdr, "LEFT", 8, 0)
+    SetColor(title, C.TOXIC)
+    hdr.title = title
+
+    local badge = hdr:CreateFontString(nil, "OVERLAY")
+    badge:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+    badge:SetPoint("RIGHT", hdr, "RIGHT", -8, 0)
+    SetColor(badge, C.TEXT_MUTED)
+    hdr.badge = badge
+
+    hdr:SetScript("OnEnter", function(self)
+        if not self.catInfo then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(PC:L("RAID_CAT_" .. self.catInfo.key), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+        if self.catInfo.stackable then
+            GameTooltip:AddLine(PC:L("RAID_TIP_STACK_CAT"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3], true)
+        else
+            GameTooltip:AddLine(PC:L("RAID_TIP_NONSTACK_CAT"), C.AMBER[1], C.AMBER[2], C.AMBER[3], true)
+        end
+        if self.isConflict then
+            GameTooltip:AddLine(PC:L("RAID_CONFLICT_BANNER", PC:L("RAID_CAT_" .. self.catInfo.key)), C.RED[1], C.RED[2], C.RED[3], true)
+        end
+        GameTooltip:Show()
+    end)
+    hdr:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    self.raidCatPool[index] = hdr
+    return hdr
+end
+
+function UI:GetOrCreateRaidItemRow(index)
+    local row = self.raidRowPool[index]
+    if row then
+        return row
+    end
+
+    row = CreateFrame("Frame", nil, self.raidScrollChild, "BackdropTemplate")
+    row:SetSize(RAID_SCROLL_WIDTH - 4, RAID_ROW_HEIGHT)
+    ApplyBackdrop(row, C.BG_PANEL, C.BORDER)
+    row:EnableMouse(true)
+
+    -- Checkbox
+    local checkBtn = CreateFrame("Button", nil, row, "BackdropTemplate")
+    checkBtn:SetSize(14, 14)
+    checkBtn:SetPoint("LEFT", row, "LEFT", 5, 0)
+    ApplyBackdrop(checkBtn, C.BG_MAIN, C.BORDER)
+
+    local checkFill = checkBtn:CreateTexture(nil, "OVERLAY")
+    checkFill:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 1)
+    checkFill:SetPoint("TOPLEFT", checkBtn, "TOPLEFT", 3, -3)
+    checkFill:SetPoint("BOTTOMRIGHT", checkBtn, "BOTTOMRIGHT", -3, 3)
+    checkBtn.fill = checkFill
+    checkBtn:SetScript("OnClick", function()
+        if row.itemID and PC.Raid then
+            PC.Raid:ToggleItemEnabled(row.itemID)
+        end
+    end)
+    row.checkBtn = checkBtn
+
+    -- Icon
+    local icon = row:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("LEFT", checkBtn, "RIGHT", 5, 0)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.icon = icon
+
+    -- Item name (+ optional tag)
+    local nameText = row:CreateFontString(nil, "OVERLAY")
+    nameText:SetFont(STANDARD_TEXT_FONT, 10, "")
+    nameText:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+    nameText:SetPoint("RIGHT", row, "LEFT", 256, 0)
+    nameText:SetJustifyH("LEFT")
+    nameText:SetWordWrap(false)
+    SetColor(nameText, C.TEXT_PRIMARY)
+    row.nameText = nameText
+
+    -- Quantity controls container (handles wheel adjustment locally without blocking table scrolling!)
+    local qtyBox = CreateFrame("Frame", nil, row)
+    qtyBox:SetSize(110, 20)
+    qtyBox:SetPoint("LEFT", row, "LEFT", 258, 0)
+    qtyBox:EnableMouse(true)
+    qtyBox:EnableMouseWheel(true)
+
+    local minusBtn = CreateDarkButton(qtyBox, 16, 16, "-", 11)
+    minusBtn:SetPoint("LEFT", qtyBox, "LEFT", 0, 0)
+    minusBtn:SetScript("OnClick", function()
+        if row.itemID and PC.Raid then
+            local step = IsShiftKeyDown() and 1 or (row.defaultStep or 5)
+            PC.Raid:AdjustItemTarget(row.itemID, -step)
+        end
+    end)
+
+    local plusBtn = CreateDarkButton(qtyBox, 16, 16, "+", 11)
+    plusBtn:SetPoint("RIGHT", qtyBox, "RIGHT", 0, 0)
+    plusBtn:SetScript("OnClick", function()
+        if row.itemID and PC.Raid then
+            local step = IsShiftKeyDown() and 1 or (row.defaultStep or 5)
+            PC.Raid:AdjustItemTarget(row.itemID, step)
+        end
+    end)
+
+    local qtyText = qtyBox:CreateFontString(nil, "OVERLAY")
+    qtyText:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    qtyText:SetPoint("LEFT", minusBtn, "RIGHT", 2, 0)
+    qtyText:SetPoint("RIGHT", plusBtn, "LEFT", -2, 0)
+    qtyText:SetJustifyH("CENTER")
+    qtyText:SetWordWrap(false)
+    SetColor(qtyText, C.TEXT_MUTED)
+    row.qtyText = qtyText
+
+    qtyBox:SetScript("OnMouseWheel", function(_, delta)
+        if row.itemID and PC.Raid then
+            local step = IsShiftKeyDown() and 1 or (row.defaultStep or 5)
+            PC.Raid:AdjustItemTarget(row.itemID, delta > 0 and step or -step)
+        end
+    end)
+    qtyBox:SetScript("OnEnter", function()
+        row:ShowItemTooltip()
+    end)
+    qtyBox:SetScript("OnLeave", function()
+        SetBorderColor(row, row.baseBorder or C.BORDER)
+        GameTooltip:Hide()
+    end)
+    row.qtyBox = qtyBox
+
+    -- AH Price Text
+    local priceText = row:CreateFontString(nil, "OVERLAY")
+    priceText:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    priceText:SetPoint("LEFT", row, "LEFT", 372, 0)
+    priceText:SetWidth(72)
+    priceText:SetJustifyH("RIGHT")
+    priceText:SetWordWrap(false)
+    SetColor(priceText, C.TEXT_MUTED)
+    row.priceText = priceText
+
+    -- Per-item Refill button (Left-Click: manual refill with confirm | Right-Click: search in AH frame)
+    local refillBtn = CreateDarkButton(row, 48, 18, PC:L("RAID_BTN_REFILL_ROW"), 9)
+    refillBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    refillBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    refillBtn:SetScript("OnClick", function(_, mouseButton)
+        if not (row.itemID and PC.Raid) then
+            return
+        end
+        if mouseButton == "RightButton" then
+            PC.Raid:SearchItemInBlizzardAH(row.itemID)
+        else
+            PC.Raid:BeginSingleRefill(row.itemID)
+        end
+    end)
+    refillBtn.onEnterTooltip = function()
+        row:ShowItemTooltip()
+    end
+    row.refillBtn = refillBtn
+
+    function row:ShowItemTooltip()
+        if not (self.itemID and PC.Raid) then
+            return
+        end
+        SetBorderColor(self, self.isConflict and C.RED or C.VENOM)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        local okSet = pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID)
+        if not okSet or GameTooltip:NumLines() == 0 then
+            GameTooltip:SetText(PC.Data:GetItemDisplayName(self.itemID), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+        end
+
+        local inBag = PC.Raid:GetBagCount(self.itemID)
+        local withBank = PC.Raid:GetTotalWithBankCount(self.itemID)
+        local pending = PC.Raid:GetPendingMailCount(self.itemID)
+        local _, target = PC.Raid:GetItemConfig(self.itemID)
+        local missing = PC.Raid:GetMissingCount(self.itemID)
+        local est = PC.Raid:EstimateItemCost(self.itemID, missing)
+
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(PC:L("RAID_TIP_IN_BAGS", inBag, withBank), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
+        if pending > 0 then
+            GameTooltip:AddLine(PC:L("RAID_TIP_PENDING_MAIL", pending), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+        end
+        GameTooltip:AddLine(PC:L("RAID_TIP_TARGET", target, missing), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+
+        if est.status == "bop" then
+            GameTooltip:AddLine(PC:L("RAID_TIP_BOP_INFO"), C.AMBER[1], C.AMBER[2], C.AMBER[3], true)
+        elseif est.status == "unscanned" then
+            GameTooltip:AddLine(PC:L("RAID_TIP_UNSCANNED"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3], true)
+        elseif est.status == "none" then
+            GameTooltip:AddLine(PC:L("RAID_TIP_AH_AVAIL", 0), C.RED[1], C.RED[2], C.RED[3])
+            if est.scannedAt then
+                GameTooltip:AddLine(PC:L("RAID_TIP_SCAN_AGE", PC.Raid:FormatScanAge(est.scannedAt)), C.TEXT_DIM[1], C.TEXT_DIM[2], C.TEXT_DIM[3])
+            end
+        else
+            GameTooltip:AddLine(PC:L("RAID_TIP_UNIT_PRICE", PC.Raid:FormatMoney(est.unitPrice)), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+            GameTooltip:AddLine(PC:L("RAID_TIP_AH_AVAIL", est.available), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+            if missing > 0 then
+                GameTooltip:AddLine(PC:L("RAID_TIP_EST_COST", est.coveredQty, PC.Raid:FormatMoney(est.totalCopper)), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
+                if est.status == "partial" then
+                    GameTooltip:AddLine(PC:L("RAID_TIP_PARTIAL_WARN", est.coveredQty, missing), C.AMBER[1], C.AMBER[2], C.AMBER[3], true)
+                end
+            end
+            if est.scannedAt then
+                GameTooltip:AddLine(PC:L("RAID_TIP_SCAN_AGE", PC.Raid:FormatScanAge(est.scannedAt)), C.TEXT_DIM[1], C.TEXT_DIM[2], C.TEXT_DIM[3])
+            end
+        end
+
+        if self.isConflict then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(PC:L("RAID_TIP_NONSTACK_CAT"), C.RED[1], C.RED[2], C.RED[3], true)
+        else
+            local otherID, otherCnt = PC.Raid:GetOtherBagItemInCategory(self.itemID)
+            if otherID and otherCnt > 0 then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine(
+                    PC:L("RAID_TIP_BAG_OTHER_WARN", otherCnt, PC.Data:GetItemDisplayName(otherID)),
+                    C.AMBER[1], C.AMBER[2], C.AMBER[3], true
+                )
+            end
+        end
+
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(PC:L("RAID_TIP_QTY_HINT"), C.TEXT_DIM[1], C.TEXT_DIM[2], C.TEXT_DIM[3], true)
+        GameTooltip:AddLine(PC:L("RAID_TIP_ROW_ACTIONS"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3], true)
+        GameTooltip:Show()
+    end
+
+    row:SetScript("OnEnter", function(self)
+        self:ShowItemTooltip()
+    end)
+    row:SetScript("OnLeave", function(self)
+        SetBorderColor(self, self.baseBorder or C.BORDER)
+        GameTooltip:Hide()
+    end)
+
+    self.raidRowPool[index] = row
+    return row
+end
+
+function UI:UpdateRaidTab()
+    if not (self.raidTabContent and PC.Raid) then
+        return
+    end
+
+    local ahOpen = PC.Raid:IsAHOpen()
+    local summary = PC.Raid:CalculateSummary()
+    local conflicts = summary.conflicts
+    local filter = (PC.db and PC.db.raidFilter) or "all"
+    local ps = PC.Raid.purchaseState
+
+    -- 1) AH Status Bar
+    if ahOpen then
+        SetBgColor(self.raidAhDot, C.VENOM)
+        self.raidAhStatusText:SetText(PC:L("RAID_AH_OPEN"))
+        SetColor(self.raidAhStatusText, C.TOXIC)
+    else
+        SetBgColor(self.raidAhDot, C.AMBER)
+        self.raidAhStatusText:SetText(PC:L("RAID_AH_CLOSED"))
+        SetColor(self.raidAhStatusText, C.TEXT_MUTED)
+    end
+    self.raidOpenAtAHRow.label:SetText(PC:L("RAID_OPEN_AT_AH"))
+    self.raidOpenAtAHRow:SetCheckedVisual(not (PC.db and PC.db.openAtAH == false))
+
+    -- 2) Filter Pills & Clear Pending Mail Button
+    for fKey, fbtn in pairs(self.raidFilterButtons) do
+        fbtn.label:SetText(PC:L(fbtn.labelKey))
+        if fKey == filter then
+            fbtn.activeBorder = C.VENOM
+            fbtn.activeBg = C.BG_HOVER
+            SetBorderColor(fbtn, C.VENOM)
+            SetBgColor(fbtn, C.BG_HOVER)
+            SetColor(fbtn.label, C.TOXIC)
+        else
+            fbtn.activeBorder = C.BORDER
+            fbtn.activeBg = C.BG_BUTTON
+            SetBorderColor(fbtn, C.BORDER)
+            SetBgColor(fbtn, C.BG_BUTTON)
+            SetColor(fbtn.label, C.TEXT_MUTED)
+        end
+    end
+
+    local totalPendingMail = PC.Raid:GetTotalPendingMailItems()
+    if totalPendingMail > 0 then
+        self.raidClearMailBtn.label:SetText(PC:L("RAID_BTN_CLEAR_MAIL", totalPendingMail))
+        self.raidClearMailBtn:Show()
+    else
+        self.raidClearMailBtn:Hide()
+    end
+
+    -- 3) Non-Stackable Conflict Error Banner & Dynamic Top Anchor for Column Headers
+    self.raidColHeader:ClearAllPoints()
+    if conflicts.hasConflicts then
+        self.raidConflictBanner.text:SetText(PC:L("RAID_CONFLICT_BANNER", conflicts.summaryText))
+        self.raidConflictBanner:Show()
+        self.raidColHeader:SetPoint("TOPLEFT", self.raidConflictBanner, "BOTTOMLEFT", 0, -5)
+    else
+        self.raidConflictBanner:Hide()
+        self.raidColHeader:SetPoint("TOPLEFT", self.raidFilterBar, "BOTTOMLEFT", 0, -5)
+    end
+
+    self.raidColItem:SetText(PC:L("RAID_COL_ITEM"))
+    self.raidColStock:SetText(PC:L("RAID_COL_STOCK"))
+    self.raidColPrice:SetText(PC:L("RAID_COL_PRICE"))
+    self.raidColAction:SetText(PC:L("RAID_COL_ACTION"))
+
+    -- 4) Manual Confirmation Bar (shown when single or table refill is active)
+    self.raidScrollContainer:ClearAllPoints()
+    self.raidScrollContainer:SetPoint("TOPLEFT", self.raidColHeader, "BOTTOMLEFT", 0, -2)
+
+    if ps.active and ps.itemID then
+        local cb = self.raidConfirmBar
+        cb:Show()
+        self.raidScrollContainer:SetPoint("BOTTOMRIGHT", cb, "TOPRIGHT", 0, 5)
+
+        local itemName = PC.Data:GetItemDisplayName(ps.itemID)
+        cb.icon:SetTexture(PC.Data:GetItemIcon(ps.itemID))
+
+        if ps.mode == "table" and #ps.queue > 1 then
+            cb.title:SetText(PC:L("RAID_CONFIRM_TITLE_QUEUE", ps.index, #ps.queue, ps.buyQty, itemName))
+            cb.skipBtn:Show()
+            cb.buyConfirmBtn:ClearAllPoints()
+            cb.buyConfirmBtn:SetPoint("RIGHT", cb.skipBtn, "LEFT", -4, 0)
+        else
+            cb.title:SetText(PC:L("RAID_CONFIRM_TITLE_SINGLE", ps.buyQty, itemName))
+            cb.skipBtn:Hide()
+            cb.buyConfirmBtn:ClearAllPoints()
+            cb.buyConfirmBtn:SetPoint("RIGHT", cb.cancelBtn, "LEFT", -4, 0)
+        end
+
+        cb.skipBtn.label:SetText(PC:L("RAID_CONFIRM_BTN_SKIP"))
+        cb.cancelBtn.label:SetText(PC:L("RAID_CONFIRM_BTN_CANCEL"))
+
+        local buyBtn = cb.buyConfirmBtn
+        if ps.step == "searching" or ps.step == "pricing" or ps.step == "confirming" then
+            SetBorderColor(cb, C.AMBER)
+            cb.sub:SetText(PC:L("RAID_CONFIRM_CHECKING"))
+            SetColor(cb.sub, C.AMBER)
+            buyBtn.label:SetText("...")
+            buyBtn.isDisabled = true
+            buyBtn.activeBorder = C.BORDER
+            SetBorderColor(buyBtn, C.BORDER)
+            SetColor(buyBtn.label, C.TEXT_DIM)
+        elseif ps.step == "ready" then
+            local totalMoney = PC.Raid:FormatMoney(ps.verifiedTotalPrice or 0)
+            local unitMoney = PC.Raid:FormatMoney(ps.verifiedUnitPrice or 0)
+            local enoughGold = (GetMoney and GetMoney() or 0) >= (ps.verifiedTotalPrice or 0)
+
+            if not enoughGold then
+                SetBorderColor(cb, C.RED)
+                cb.sub:SetText(PC:L("RAID_ERR_NOT_ENOUGH_GOLD", ps.buyQty, itemName, totalMoney))
+                SetColor(cb.sub, C.RED)
+            elseif ps.isPartial then
+                SetBorderColor(cb, C.AMBER)
+                cb.sub:SetText(PC:L("RAID_CONFIRM_PARTIAL", totalMoney, ps.buyQty, ps.requestedQty))
+                SetColor(cb.sub, C.AMBER)
+            elseif ps.priceIncreased then
+                SetBorderColor(cb, C.AMBER)
+                cb.sub:SetText(PC:L("RAID_CONFIRM_PRICE", totalMoney, unitMoney) .. "  |cFFF59E0B(!)|r")
+                SetColor(cb.sub, C.AMBER)
+            else
+                SetBorderColor(cb, C.VENOM)
+                cb.sub:SetText(PC:L("RAID_CONFIRM_PRICE", totalMoney, unitMoney))
+                SetColor(cb.sub, C.TOXIC)
+            end
+
+            buyBtn.label:SetText(PC:L("RAID_CONFIRM_BTN_BUY"))
+            buyBtn.isDisabled = not enoughGold
+            if enoughGold then
+                buyBtn.activeBorder = C.VENOM
+                SetBorderColor(buyBtn, C.VENOM)
+                SetColor(buyBtn.label, C.TOXIC)
+            else
+                buyBtn.activeBorder = C.RED
+                SetBorderColor(buyBtn, C.RED)
+                SetColor(buyBtn.label, C.RED)
+            end
+        else
+            -- "need_prepare" or "error"
+            SetBorderColor(cb, ps.step == "error" and C.RED or C.AMBER)
+            cb.sub:SetText(ps.errorMsg or PC:L("RAID_CONFIRM_CHECKING"))
+            SetColor(cb.sub, ps.step == "error" and C.RED or C.AMBER)
+            buyBtn.label:SetText(PC:L("RAID_CONFIRM_BTN_CHECK"))
+            buyBtn.isDisabled = false
+            buyBtn.activeBorder = C.AMBER
+            SetBorderColor(buyBtn, C.AMBER)
+            SetColor(buyBtn.label, C.AMBER)
+        end
+    else
+        self.raidConfirmBar:Hide()
+        self.raidScrollContainer:SetPoint("BOTTOMRIGHT", self.raidFooter, "TOPRIGHT", 0, 5)
+    end
+
+    -- 5) Populate Scrollable Consumables Table
+    for _, hdr in ipairs(self.raidCatPool) do
+        hdr:Hide()
+    end
+    for _, row in ipairs(self.raidRowPool) do
+        row:Hide()
+    end
+    if self.raidFlaskHint then
+        self.raidFlaskHint:Hide()
+    end
+
+    local catPoolIdx = 0
+    local rowPoolIdx = 0
+    local y = -2
+    local flaskRec = PC.Raid:GetRecommendedFlask()
+
+    for _, cat in ipairs(PC.Data.RaidConsumCategories) do
+        local visibleItems = {}
+        for _, item in ipairs(cat.items) do
+            local enabled, target = PC.Raid:GetItemConfig(item.itemID)
+            local missing = PC.Raid:GetMissingCount(item.itemID)
+            local showItem = true
+            if filter == "selected" then
+                showItem = enabled
+            elseif filter == "missing" then
+                showItem = enabled and (missing > 0)
+            end
+            if showItem then
+                table.insert(visibleItems, item)
+            end
+        end
+
+        if #visibleItems > 0 then
+            catPoolIdx = catPoolIdx + 1
+            local hdr = self:GetOrCreateRaidCategoryHeader(catPoolIdx)
+            local catConflict = conflicts.byCategory[cat.key]
+            hdr.catInfo = cat
+            hdr.isConflict = (catConflict ~= nil)
+            hdr:ClearAllPoints()
+            hdr:SetPoint("TOPLEFT", self.raidScrollChild, "TOPLEFT", 2, y)
+            hdr.title:SetText(PC:L("RAID_CAT_" .. cat.key))
+
+            if catConflict then
+                SetBorderColor(hdr, C.RED)
+                SetBgColor(hdr, { 0.22, 0.05, 0.05, 0.96 })
+                hdr.leftBar:SetColorTexture(C.RED[1], C.RED[2], C.RED[3], 1)
+                SetColor(hdr.title, C.RED)
+                hdr.badge:SetText(PC:L("RAID_BADGE_CONFLICT", #catConflict))
+                SetColor(hdr.badge, C.RED)
+            else
+                SetBorderColor(hdr, C.BORDER)
+                SetBgColor(hdr, { 0.065, 0.082, 0.094, 0.95 })
+                hdr.leftBar:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.85)
+                SetColor(hdr.title, C.TOXIC)
+                if cat.stackable then
+                    hdr.badge:SetText(PC:L("RAID_BADGE_STACK"))
+                    SetColor(hdr.badge, C.TEXT_DIM)
+                else
+                    hdr.badge:SetText(PC:L("RAID_BADGE_NONSTACK"))
+                    SetColor(hdr.badge, C.TEXT_MUTED)
+                end
+            end
+            hdr:Show()
+            y = y - (RAID_CAT_HEIGHT + RAID_ROW_GAP)
+
+            for _, item in ipairs(visibleItems) do
+                rowPoolIdx = rowPoolIdx + 1
+                local row = self:GetOrCreateRaidItemRow(rowPoolIdx)
+                local itemID = item.itemID
+                local enabled, target = PC.Raid:GetItemConfig(itemID)
+                local inBag = PC.Raid:GetBagCount(itemID)
+                local pending = PC.Raid:GetPendingMailCount(itemID)
+                local effective = inBag + pending
+                local missing = PC.Raid:GetMissingCount(itemID)
+                local isConflict = (conflicts.conflictingItems[itemID] ~= nil)
+                local est = PC.Raid:EstimateItemCost(itemID, missing)
+
+                row.itemID = itemID
+                row.defaultStep = item.defaultStep or 5
+                row.isConflict = isConflict
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", self.raidScrollChild, "TOPLEFT", 2, y)
+
+                if isConflict then
+                    row.baseBorder = C.RED
+                    SetBorderColor(row, C.RED)
+                    SetBgColor(row, { 0.18, 0.05, 0.05, 0.95 })
+                else
+                    row.baseBorder = C.BORDER
+                    SetBorderColor(row, C.BORDER)
+                    SetBgColor(row, enabled and { 0.085, 0.112, 0.098, 0.96 } or C.BG_PANEL)
+                end
+
+                -- Checkbox visual
+                if enabled then
+                    row.checkBtn.fill:Show()
+                    if isConflict then
+                        row.checkBtn.fill:SetColorTexture(C.RED[1], C.RED[2], C.RED[3], 1)
+                        SetBorderColor(row.checkBtn, C.RED)
+                    else
+                        row.checkBtn.fill:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 1)
+                        SetBorderColor(row.checkBtn, C.VENOM)
+                    end
+                else
+                    row.checkBtn.fill:Hide()
+                    SetBorderColor(row.checkBtn, C.BORDER)
+                end
+
+                -- Icon & Name
+                row.icon:SetTexture(PC.Data:GetItemIcon(itemID, 134400))
+                local displayName = PC.Data:GetItemDisplayName(itemID)
+                if item.tagKey then
+                    displayName = displayName .. " |cFF9CA3AF[" .. PC:L(item.tagKey) .. "]|r"
+                end
+                if flaskRec and itemID == flaskRec.itemID then
+                    displayName = displayName .. " |cFF76FF03[" .. PC:L("RAID_FLASK_REC_TAG") .. "]|r"
+                end
+                row.nameText:SetText(displayName)
+                if isConflict then
+                    SetColor(row.nameText, C.RED)
+                elseif enabled then
+                    SetColor(row.nameText, C.TEXT_PRIMARY)
+                else
+                    SetColor(row.nameText, C.TEXT_MUTED)
+                end
+
+                -- Stock / Target display
+                if pending > 0 then
+                    row.qtyText:SetText(string.format("%d(+%d)/%d", inBag, pending, target))
+                else
+                    row.qtyText:SetText(string.format("%d / %d", inBag, target))
+                end
+                if target == 0 then
+                    SetColor(row.qtyText, C.TEXT_DIM)
+                elseif effective >= target then
+                    SetColor(row.qtyText, C.TOXIC)
+                else
+                    SetColor(row.qtyText, C.AMBER)
+                end
+
+                -- Price Column
+                if est.status == "bop" then
+                    row.priceText:SetText(PC:L("RAID_STATUS_BOP"))
+                    SetColor(row.priceText, C.TEXT_DIM)
+                elseif target == 0 then
+                    if est.unitPrice then
+                        row.priceText:SetText(PC.Raid:FormatMoneyCompact(est.unitPrice))
+                        SetColor(row.priceText, C.TEXT_DIM)
+                    else
+                        row.priceText:SetText("—")
+                        SetColor(row.priceText, C.TEXT_DIM)
+                    end
+                elseif missing == 0 then
+                    row.priceText:SetText(PC:L("RAID_STATUS_OK"))
+                    SetColor(row.priceText, C.TOXIC)
+                elseif est.status == "unscanned" then
+                    row.priceText:SetText(PC:L("RAID_STATUS_UNSCANNED"))
+                    SetColor(row.priceText, C.TEXT_MUTED)
+                elseif est.status == "none" then
+                    row.priceText:SetText(PC:L("RAID_STATUS_NONE"))
+                    SetColor(row.priceText, C.RED)
+                elseif est.status == "partial" then
+                    row.priceText:SetText(PC.Raid:FormatMoneyCompact(est.totalCopper) .. "*")
+                    SetColor(row.priceText, C.AMBER)
+                else
+                    row.priceText:SetText(PC.Raid:FormatMoneyCompact(est.totalCopper))
+                    SetColor(row.priceText, C.TEXT_PRIMARY)
+                end
+
+                -- Per-item Refill button visual state
+                local canRowRefill = ahOpen and (missing > 0) and (est.status ~= "bop") and (not isConflict)
+                row.refillBtn.label:SetText(PC:L("RAID_BTN_REFILL_ROW"))
+                if isConflict and missing > 0 then
+                    row.refillBtn.activeBorder = C.RED
+                    SetBorderColor(row.refillBtn, C.RED)
+                    SetColor(row.refillBtn.label, C.RED)
+                elseif canRowRefill then
+                    row.refillBtn.activeBorder = C.VENOM
+                    SetBorderColor(row.refillBtn, C.VENOM)
+                    SetColor(row.refillBtn.label, C.TOXIC)
+                else
+                    row.refillBtn.activeBorder = C.BORDER
+                    SetBorderColor(row.refillBtn, C.BORDER)
+                    SetColor(row.refillBtn.label, C.TEXT_DIM)
+                end
+
+                row:Show()
+                y = y - (RAID_ROW_HEIGHT + RAID_ROW_GAP)
+            end
+
+            if cat.key == "flask" and self.raidFlaskHint then
+                self.raidFlaskHint:ClearAllPoints()
+                self.raidFlaskHint:SetPoint("TOPLEFT", self.raidScrollChild, "TOPLEFT", 2, y)
+
+                if flaskRec then
+                    local hitHex = flaskRec.hitCapped and C.HEX_TOXIC or C.HEX_AMBER
+                    local expHex = flaskRec.expCapped and C.HEX_TOXIC or C.HEX_AMBER
+                    local hitStr = string.format("%s%.1f%%/8%%|r", hitHex, flaskRec.hitPct)
+                    local expStr = string.format("%s%.1f%%/6.5%%|r", expHex, flaskRec.expPct)
+                    local recStr = C.HEX_VENOM .. flaskRec.shortName .. C.HEX_RESET
+
+                    if flaskRec.hasExpAPI then
+                        self.raidFlaskHint.line1:SetText(PC:L("RAID_FLASK_REC_LINE", hitStr, expStr, recStr))
+                    else
+                        self.raidFlaskHint.line1:SetText(PC:L("RAID_FLASK_REC_NOEXP", hitStr, recStr))
+                    end
+                else
+                    self.raidFlaskHint.line1:SetText(PC:L("RAID_FLASK_HINT_L1"))
+                end
+
+                self.raidFlaskHint.line2:SetText(PC:L("RAID_FLASK_HINT_L2"))
+                self.raidFlaskHint.applyBtn.label:SetText(PC:L("RAID_FLASK_BTN_APPLY"))
+                self.raidFlaskHint:Show()
+                y = y - (36 + RAID_ROW_GAP)
+            end
+
+            y = y - 4
+        end
+    end
+
+    local totalContentHeight = math.max(1, math.abs(y) + 4)
+    self.raidScrollChild:SetHeight(totalContentHeight)
+
+    local viewportHeight = self.raidScrollFrame:GetHeight()
+    if not viewportHeight or viewportHeight < 50 then
+        viewportHeight = 330
+    end
+    local maxScroll = math.max(0, totalContentHeight - viewportHeight)
+    self.raidScrollBar:SetMinMaxValues(0, maxScroll)
+    local curScroll = self.raidScrollBar:GetValue() or 0
+    if curScroll > maxScroll then
+        self.raidScrollBar:SetValue(maxScroll)
+    end
+    if maxScroll <= 0 then
+        self.raidScrollBar.thumb:Hide()
+    else
+        self.raidScrollBar.thumb:Show()
+    end
+
+    -- 6) Footer Summary & Total AH Refill Cost
+    if summary.selectedCount == 0 then
+        self.raidSummaryLine1:SetText(PC:L("RAID_SUMMARY_NONE_SEL"))
+        SetColor(self.raidSummaryLine1, C.TEXT_MUTED)
+        self.raidSummaryLine2:SetText(PC:L("RAID_TOTAL_COST_NA"))
+        SetColor(self.raidSummaryLine2, C.TEXT_DIM)
+    elseif summary.missingItemsCount == 0 then
+        self.raidSummaryLine1:SetText(PC:L("RAID_SUMMARY_ALL_OK"))
+        SetColor(self.raidSummaryLine1, C.TOXIC)
+        self.raidSummaryLine2:SetText(PC:L("RAID_TOTAL_COST", PC.Raid:FormatMoney(0)))
+        SetColor(self.raidSummaryLine2, C.TOXIC)
+    else
+        self.raidSummaryLine1:SetText(PC:L("RAID_SUMMARY_MISSING", summary.missingItemsCount, summary.missingUnitsCount))
+        SetColor(self.raidSummaryLine1, C.TEXT_PRIMARY)
+
+        local costStr = PC:L("RAID_TOTAL_COST", PC.Raid:FormatMoney(summary.totalCopper))
+        local notes = {}
+        if summary.unscannedMissingCount > 0 then
+            table.insert(notes, PC:L("RAID_TOTAL_UNSCANNED", summary.unscannedMissingCount))
+        end
+        if summary.unavailableMissingCount > 0 then
+            table.insert(notes, PC:L("RAID_TOTAL_UNAVAIL", summary.unavailableMissingCount))
+        end
+        if summary.partialMissingCount > 0 then
+            table.insert(notes, PC:L("RAID_TOTAL_PARTIAL"))
+        end
+
+        local playerGold = GetMoney and GetMoney() or 0
+        local lowGold = (summary.totalCopper > 0) and (playerGold < summary.totalCopper)
+        if lowGold then
+            table.insert(notes, PC:L("RAID_TOTAL_LOW_GOLD"))
+        end
+
+        if #notes > 0 then
+            costStr = costStr .. "  |cFFF59E0B" .. table.concat(notes, " ") .. "|r"
+        end
+        self.raidSummaryLine2:SetText(costStr)
+        if lowGold then
+            SetColor(self.raidSummaryLine2, C.RED)
+        elseif summary.unscannedMissingCount > 0 or summary.partialMissingCount > 0 or summary.unavailableMissingCount > 0 then
+            SetColor(self.raidSummaryLine2, C.AMBER)
+        else
+            SetColor(self.raidSummaryLine2, C.TOXIC)
+        end
+    end
+
+    -- Scan AH button
+    if PC.Raid.scanState.active then
+        self.raidScanBtn.label:SetText(PC:L("RAID_BTN_SCANNING", PC.Raid.scanState.done, PC.Raid.scanState.total))
+        self.raidScanBtn.activeBorder = C.AMBER
+        SetBorderColor(self.raidScanBtn, C.AMBER)
+        SetColor(self.raidScanBtn.label, C.AMBER)
+    else
+        self.raidScanBtn.label:SetText(PC:L("RAID_BTN_SCAN"))
+        if ahOpen then
+            self.raidScanBtn.activeBorder = C.VENOM
+            SetBorderColor(self.raidScanBtn, C.VENOM)
+            SetColor(self.raidScanBtn.label, C.TOXIC)
+        else
+            self.raidScanBtn.activeBorder = C.BORDER
+            SetBorderColor(self.raidScanBtn, C.BORDER)
+            SetColor(self.raidScanBtn.label, C.TEXT_DIM)
+        end
+    end
+
+    -- Refill Table button
+    if summary.purchasableMissingCount > 0 then
+        self.raidRefillTableBtn.label:SetText(PC:L("RAID_BTN_REFILL_TABLE_COUNT", summary.purchasableMissingCount))
+    else
+        self.raidRefillTableBtn.label:SetText(PC:L("RAID_BTN_REFILL_TABLE"))
+    end
+
+    if conflicts.hasConflicts then
+        self.raidRefillTableBtn.activeBorder = C.RED
+        SetBorderColor(self.raidRefillTableBtn, C.RED)
+        SetColor(self.raidRefillTableBtn.label, C.RED)
+    elseif ahOpen and summary.purchasableMissingCount > 0 then
+        self.raidRefillTableBtn.activeBorder = C.VENOM
+        SetBorderColor(self.raidRefillTableBtn, C.VENOM)
+        SetColor(self.raidRefillTableBtn.label, C.TOXIC)
+    else
+        self.raidRefillTableBtn.activeBorder = C.BORDER
+        SetBorderColor(self.raidRefillTableBtn, C.BORDER)
+        SetColor(self.raidRefillTableBtn.label, C.TEXT_DIM)
+    end
+end
+
+function UI:OpenRaidTab()
+    if InCombatLockdown() then
+        PC:Print(PC:L("MSG_IN_COMBAT"))
+        return
+    end
+    self:SetActiveTab("raid")
+    self:SetStockDrawerOpen(true)
+end
+
+function UI:OpenForAuctionHouse()
+    if InCombatLockdown() then
+        return
+    end
+    if PC.db and PC.db.openAtAH == false then
+        self:UpdateRaidTab()
+        return
+    end
+    local wasAlreadyOpen = self.stockDrawer and self.stockDrawer:IsShown()
+    self.openedByAH = not wasAlreadyOpen
+    self:SetActiveTab("raid")
+    self:SetStockDrawerOpen(true)
+end
+
+function UI:OnAuctionHouseClosed()
+    if self.openedByAH and not InCombatLockdown() then
+        self.openedByAH = false
+        self:SetStockDrawerOpen(false)
+        return
+    end
+    self.openedByAH = false
+    self:UpdateRaidTab()
+end
+
 function UI:SetStockDrawerOpen(open)
     if not self.stockDrawer then
         return
@@ -1593,6 +3003,9 @@ function UI:SetStockDrawerOpen(open)
 
     if open then
         self:UpdateStockDrawer()
+        if self.activeTab == "raid" then
+            self:UpdateRaidTab()
+        end
         self.stockDrawer:Show()
     else
         self.stockDrawer:Hide()
@@ -1610,6 +3023,7 @@ function UI:OpenStockDrawerForVendor()
     end
     local wasAlreadyOpen = self.stockDrawer and self.stockDrawer:IsShown()
     self.openedByVendor = not wasAlreadyOpen
+    self:SetActiveTab("poisons")
     self:SetStockDrawerOpen(true)
 end
 
@@ -1667,8 +3081,19 @@ function UI:RefreshLocale()
     if self.lockRow then
         self.lockRow.label:SetText(PC:L("STOCK_LOCK_LABEL"))
     end
+    if self.lockpickRow then
+        self.lockpickRow.label:SetText(PC:L("STOCK_LOCKPICK_LABEL"))
+    end
     if self.scaleLabel then
         self.scaleLabel:SetText(PC:L("STOCK_SCALE_LABEL"))
+    end
+    if self.tabButtons then
+        if self.tabButtons.poisons then
+            self.tabButtons.poisons.label:SetText(PC:L("TAB_POISONS"))
+        end
+        if self.tabButtons.raid then
+            self.tabButtons.raid.label:SetText(PC:L("TAB_RAID"))
+        end
     end
 
     if PC.Apply and PC.Apply.PollWeaponEnchants then
@@ -1677,6 +3102,9 @@ function UI:RefreshLocale()
 
     if self.UpdateStockDrawer then
         self:UpdateStockDrawer()
+    end
+    if self.UpdateRaidTab then
+        self:UpdateRaidTab()
     end
 end
 

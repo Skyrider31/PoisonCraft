@@ -1,0 +1,5 @@
+<Bindings>
+	<Binding name="CLICK PoisonCraftLockpickBtn:LeftButton" header="POISONCRAFT">
+		-- Click binding routes directly to PoisonCraftLockpickBtn (SecureActionButton)
+	</Binding>
+</Bindings>

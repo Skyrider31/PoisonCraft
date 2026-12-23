@@ -302,6 +302,150 @@ for _, familyKey in ipairs(Data.FamilyOrder) do
     end
 end
 
+-- =========================================================================
+-- Raid Consumables Catalog (WoW Forever / Classic Era)
+-- stackable = false -> mutually exclusive buff category (max 1 item selected)
+-- stackable = true  -> multiple items can be carried / refilled together
+-- =========================================================================
+Data.RaidConsumCategories = {
+    {
+        key = "agility",
+        stackable = false,
+        defaultStep = 5,
+        items = {
+            { itemID = 13452 }, -- Elixir of the Mongoose
+            { itemID = 9187 },  -- Elixir of Greater Agility
+        },
+    },
+    {
+        key = "strength",
+        stackable = false,
+        defaultStep = 5,
+        items = {
+            { itemID = 12451 }, -- Juju Power
+            { itemID = 9206 },  -- Elixir of Greater Strength
+        },
+    },
+    {
+        key = "ap",
+        stackable = false,
+        defaultStep = 5,
+        items = {
+            { itemID = 12460 },  -- Juju Might
+            { itemID = 12820 },  -- Winterfall Firewater
+            { itemID = 246948 }, -- Distilled Firewater
+        },
+    },
+    {
+        key = "blasted",
+        stackable = false,
+        defaultStep = 1,
+        items = {
+            { itemID = 8412 }, -- Ground Scorpok Assay
+            { itemID = 8410 }, -- R.O.I.D.S.
+        },
+    },
+    {
+        key = "flask",
+        stackable = false,
+        defaultStep = 1,
+        items = {
+            { itemID = 274275 }, -- Flask of Natural Precision
+            { itemID = 274274 }, -- Flask of Natural Aggression
+            { itemID = 274273 }, -- Flask of Natural Accuracy
+            { itemID = 274276 }, -- Flask of Natural Swiftness
+            { itemID = 13510 },  -- Flask of the Titans
+        },
+    },
+    {
+        key = "food",
+        stackable = false,
+        defaultStep = 5,
+        items = {
+            { itemID = 13932 },  -- Poached Sunscale Salmon
+            { itemID = 13934 },  -- Mightfish Steak
+            { itemID = 250069 }, -- Flank au Poivre
+            { itemID = 250072 }, -- Swiftstrike Steak
+        },
+    },
+    {
+        key = "add_food",
+        stackable = true,
+        defaultStep = 5,
+        items = {
+            { itemID = 12217 }, -- Dragonbreath Chili
+        },
+    },
+    {
+        key = "potions",
+        stackable = true,
+        defaultStep = 5,
+        items = {
+            { itemID = 250943, tagKey = "RAID_TAG_ST" },  -- Major Frenzy Potion (Single Target)
+            { itemID = 250953, tagKey = "RAID_TAG_AOE" }, -- Dragonfire Potion (AoE)
+            { itemID = 250951, tagKey = "RAID_TAG_AOE" }, -- Caustic Smog Potion (AoE)
+        },
+    },
+    {
+        key = "add_potions",
+        stackable = true,
+        defaultStep = 5,
+        items = {
+            { itemID = 250955, tagKey = "RAID_TAG_BEASTS" }, -- Potion of Beast Slaying
+            { itemID = 9224,   tagKey = "RAID_TAG_DEMONS" }, -- Potion of Demon Slaying
+            { itemID = 13458 },                              -- Greater Nature Protection Potion
+            { itemID = 13459 },                              -- Greater Shadow Protection Potion
+            { itemID = 5634 },                               -- Free Action Potion
+        },
+    },
+    {
+        key = "explosives",
+        stackable = true,
+        defaultStep = 5,
+        items = {
+            { itemID = 260814 }, -- SAF-T Clever Dynamite
+            { itemID = 18641 },  -- Dense Dynamite
+            { itemID = 10646 },  -- Goblin Sapper Charge
+        },
+    },
+    {
+        key = "stamina",
+        stackable = false,
+        defaultStep = 5,
+        items = {
+            { itemID = 250335 }, -- Elixir of Greater Fortitude
+            { itemID = 250329 }, -- Elixir of the Phalanx
+        },
+    },
+    {
+        key = "energy",
+        stackable = true,
+        defaultStep = 5,
+        items = {
+            { itemID = 7676 }, -- Thistle Tea
+        },
+    },
+}
+
+Data.RaidCategoryByKey = {}
+Data.RaidConsumByItemID = {}
+Data.RaidConsumList = {}
+
+for catIdx, cat in ipairs(Data.RaidConsumCategories) do
+    cat.index = catIdx
+    Data.RaidCategoryByKey[cat.key] = cat
+    for itemIdx, item in ipairs(cat.items) do
+        item.categoryKey = cat.key
+        item.category = cat
+        item.stackable = cat.stackable
+        item.defaultStep = cat.defaultStep or 5
+        item.orderIndex = #Data.RaidConsumList + 1
+        item.catItemIndex = itemIdx
+        Data.RaidConsumByItemID[item.itemID] = item
+        table.insert(Data.RaidConsumList, item)
+    end
+end
+
 function Data:Init()
     self:WarmItemCache()
 end
@@ -325,6 +469,12 @@ function Data:WarmItemCache()
             C_Item.RequestLoadItemDataByID(stone.itemID)
         end
         PC.GetItemInfo(stone.itemID)
+    end
+    for _, consum in ipairs(self.RaidConsumList) do
+        if C_Item and C_Item.RequestLoadItemDataByID then
+            C_Item.RequestLoadItemDataByID(consum.itemID)
+        end
+        PC.GetItemInfo(consum.itemID)
     end
 end
 
@@ -353,6 +503,7 @@ end
 function Data:IsTrackedItem(itemID)
     return (self.PoisonByItemID[itemID] ~= nil)
         or (self.StoneByItemID[itemID] ~= nil)
+        or (self.RaidConsumByItemID[itemID] ~= nil)
         or self:IsReagent(itemID)
 end
 
@@ -400,6 +551,11 @@ function Data:GetItemDisplayName(itemID)
     local stoneFallback = PC:L(stoneKey)
     if stoneFallback ~= stoneKey then
         return stoneFallback
+    end
+    local raidKey = "RAID_ITEM_" .. tostring(itemID)
+    local raidFallback = PC:L(raidKey)
+    if raidFallback ~= raidKey then
+        return raidFallback
     end
     return "Item #" .. tostring(itemID)
 end

@@ -1,8 +1,8 @@
 # PoisonCraft
 
-> **One-click Rogue poison application & smart vendor restocking for World of Warcraft (Forever / Classic Era) — 100% Bilingual EN / FR.**
+> **All-in-one Rogue Toolbox: 1-click poisons & stones, smart vendor restocking, manual Raid Consumables AH prep & 1-key lockpicking for World of Warcraft (Forever / Classic Era) — 100% Bilingual EN / FR.**
 >
-> **Application de poisons Voleur en 1 clic & restock automatique intelligent chez le vendeur pour World of Warcraft (Forever / Classic Era) — 100 % Bilingue FR / EN.**
+> **Boîte à outils Voleur tout-en-un : poisons & pierres en 1 clic, restock vendeur intelligent, conso Raid à l'HV et crochetage rapide pour World of Warcraft (Forever / Classic Era) — 100 % Bilingue FR / EN.**
 
 [![WoW Versions](https://img.shields.io/badge/WoW-Forever%201.60.x%20%7C%20Classic%20Era%201.15.x-76FF03?style=flat-square&labelColor=0B0D0F)](https://www.curseforge.com/wow/addons)
 [![Class](https://img.shields.io/badge/Class-Rogue%20Only-FFF468?style=flat-square&labelColor=0B0D0F)](#)
@@ -32,6 +32,20 @@
   - **Dynamic Recipe Sync**: Automatically scans your learned max-rank recipes when opening the **Poisons** profession window (supports both Classic `TradeSkillFrame` and modern `C_TradeSkillUI` on WoW Forever `16001`).
   - **1-Click Crafting**: Click **`Craft (X)`** to open Poisons and craft your missing vials.
 
+- **Raid Consumables Tab (Auction House — 100% Manual & Safe)**
+  - **Zero Auto-Buy**: Opening the Auction House only runs a read-only live price scan — every purchase requires explicit user confirmation.
+  - **33 Raid Consumables across 12 Categories**: *Agility, Strength, Attack Power, Blasted Lands Buffs, Flasks, Food, Additional Food, Potions, Additional Potions, Explosives, Stamina,* and *Energy Regeneration* (compatible with both modern `C_AuctionHouse` on WoW Forever `16001` and Classic `AuctionFrame`).
+  - **Exact Live AH Refill Cost**: Walks multi-tier AH orderbooks to display accurate per-item and total refill prices (gold/silver/copper), flagging partial stock, unavailable listings, or insufficient gold.
+  - **Per-Item or Guided Table Refill**: Click **Refill** on any single consumable (Right-Click to search directly in Blizzard's AH window), or click **Refill Table** to step through missing items with a live verified confirmation bar (**Confirm** / **Skip** / **Cancel**) and automatic mailbox tracking.
+  - **Non-Stackable Conflict Guard**: Highlights conflicting categories (`CONFLICT (2/1)`) in red and blocks refills if 2+ mutually exclusive buffs are selected in the same non-stackable category.
+  - **Automatic Rogue Flask Detection**: Reads live Melee Hit (`8%` cap) and Expertise (`6.5%` cap) stats to badge the best Hyjal / Barrow Deeps flask (`[REC]`) with a 1-click **Pick** button and reminds you to use **Flask of the Titans** outside Hyjal (Onyxia, MC, BWL…).
+
+- **Quick Lockpicking (Bags & Trade Window — EasyLockpick-Style)**
+  - **1-Click / 1-Key Sequential Unlock & Loot**: Automatically shows a compact floating Dark Rogue button whenever you have locked boxes in your bags or a lockbox in Trade — press once to cast **Pick Lock**, press again to **open & loot** the unlocked box, then move seamlessly to the next box (bindable via **Key Bindings → PoisonCraft**).
+  - **Automatic Skill Filtering**: Detects your current *Lockpicking* skill and automatically skips lockboxes that are too high level so your queue never gets stuck.
+  - **Smart Trade Window Button**: Displays a taint-free **Pick Lock** button right next to the *"Will not be traded"* slot (`TradeRecipientItem7`) whenever another player offers a lockbox to unlock.
+  - **Direct Bag Modifier-Click**: Hold **`Alt`** (configurable: `Alt` / `Ctrl` / `Shift` / `Off`) and Left-Click any locked box directly in your bags — compatible with Blizzard bags and bag addons (*Bagnon, ElvUI, BetterBags, Baganator*, etc.).
+
 - **Custom Dark Rogue / Electric Lime Design**
   - Built 100% with `BackdropTemplate` (zero default Blizzard chrome) and a custom cel-shaded circular minimap button.
   - **100% Locale-Independent**: All item, vendor, and recipe lookups use WoW `itemIDs` and native APIs.
@@ -43,6 +57,8 @@
 | Action / Command | Description |
 | :--- | :--- |
 | **Minimap Left-Click** / `/pc` / `/poison` | Open / close the Settings & Restock window |
+| `/pc raid` / `/pc hv` / `/pc ah` | Open directly on the Raid Consumables (AH) tab |
+| `/pc lockpick` / `/pc lp` | Toggle quick lockpicking (bags, trade button & keybind) |
 | **Minimap Right-Click** / `/pc bar` | Show / hide the minimalist MH / OH mini-bar |
 | **Mini-bar Left-Click (MH / OH)** | Apply assigned poison to Main Hand / Off-Hand |
 | **Mini-bar Mouse Wheel (MH / OH)** | Cycle assigned poison family for that hand |
@@ -84,6 +100,20 @@
   - **Synchronisation dynamique des recettes** : Scanne automatiquement vos rangs max appris à l'ouverture du métier **Poisons** (compatible Classic `TradeSkillFrame` et WoW Forever `16001` `C_TradeSkillUI`).
   - **Fabrication en 1 clic** : Cliquez sur **`Fabriquer (X)`** pour ouvrir Poisons et lancer la fabrication des fioles manquantes.
 
+- **Onglet Consommables Raid (Hôtel des Ventes — 100 % Manuel & Sécurisé)**
+  - **Zéro achat automatique** : l'ouverture de l'HV lance uniquement un scan de prix en lecture seule ; chaque achat demande une confirmation manuelle explicite.
+  - **33 consommables raid répartis en 12 catégories** : *Agilité, Force, Puissance d'attaque, Buffs Terres Foudroyées, Flacons, Nourriture, Nourriture bonus, Potions, Potions bonus, Explosifs, Endurance* et *Régénération d'énergie* (compatible API moderne `C_AuctionHouse` sur WoW Forever `16001` et HV Classique `AuctionFrame`).
+  - **Coût total du refill selon l'HV** : calcule le prix exact en parcourant les paliers du carnet d'ordres HV (prix par ligne + total global), avec alerte si le stock HV est partiel, indisponible ou si vos fonds sont insuffisants.
+  - **Refill ciblé ou par tableau** : cliquez **Refill** sur un composant précis (Clic Droit pour l'ouvrir dans la fenêtre HV), ou **Refill Tableau** pour enchaîner vos manquants via la barre de confirmation en direct (**Confirmer** / **Passer** / **Annuler**) avec suivi automatique du courrier.
+  - **Protection anti-doublons non stackables** : affiche une erreur rouge bloquante (`CONFLIT (2/1)`) si plusieurs consommables d'une même catégorie non stackable sont sélectionnés.
+  - **Détection automatique du Flacon Rogue** : lit vos stats en direct (**Toucher `8%`** & **Expertise `6,5%`**), affiche un badge **`[RECO]`** sur le meilleur flacon à Hyjal / Barrow Deeps avec bouton **`Choisir`** en 1 clic, et rappelle le **Flacon des Titans** hors Hyjal (Onyxia, MC, BWL…).
+
+- **Crochetage rapide (Sacs & Fenêtre d'échange — style EasyLockpick)**
+  - **Déverrouillage & Ouverture en 1 clic / 1 touche** : affiche automatiquement un bouton flottant compact dès qu'un coffre verrouillé est détecté (en sac ou en échange) — 1er clic pour lancer **Crochetage**, 2e clic pour **ouvrir & looter** le coffre, puis passage automatique au suivant (raccourci clavier configurable dans **Raccourcis → PoisonCraft**).
+  - **Filtrage automatique par niveau** : lit votre compétence *Crochetage* et ignore automatiquement les coffres trop haut niveau pour ne jamais bloquer la file.
+  - **Bouton dédié en fenêtre d'échange** : affiche un bouton **Crocheter** sans taint à côté de l'emplacement *"Ne sera pas échangé"* dès qu'un joueur vous propose un coffre à ouvrir.
+  - **Clic direct dans les sacs** : maintenez **`Alt`** (réglable : `Alt` / `Ctrl` / `Maj` / `Off`) + Clic Gauche sur n'importe quel coffre verrouillé dans vos sacs (compatible sacs Blizzard et addons : *Bagnon, ElvUI, BetterBags, Baganator*…).
+
 - **Interface personnalisée Dark Rogue / Electric Lime**
   - Construite 100 % avec `BackdropTemplate` (zéro cadre Blizzard) et un bouton minicarte circulaire cel-shading sur mesure.
   - **Indépendant de la langue du client** : Repérage exclusif par `itemIDs` et API natives WoW.
@@ -95,6 +125,8 @@
 | Action / Commande | Description |
 | :--- | :--- |
 | **Minicarte Clic Gauche** / `/pc` / `/poison` | Ouvrir / fermer la fenêtre Paramètres & Achats |
+| `/pc raid` / `/pc hv` / `/pc ah` | Ouvrir directement l'onglet Consommables Raid (HV) |
+| `/pc lockpick` / `/pc lp` | Activer / désactiver le crochetage rapide (coffres & échange) |
 | **Minicarte Clic Droit** / `/pc bar` | Afficher / masquer la mini-barre MD / MG |
 | **Mini-barre Clic Gauche (MD / MG)** | Appliquer le poison assigné sur Main Droite / Main Gauche |
 | **Mini-barre Molette (MD / MG)** | Changer la famille de poison assignée à cette main |

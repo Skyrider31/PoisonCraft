@@ -140,6 +140,72 @@ local function CreateDarkCheckbox(parent, width, labelText, onClick, tooltipKey)
     return row
 end
 
+-- Create a sleek Dark Rogue inline numeric EditBox that replaces a clickable text label on click
+local function CreateInlineNumberInput(parent, width, height, fontSize, getVal, commitVal)
+    local box = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
+    box:SetSize(width, height)
+    ApplyBackdrop(box, C.BG_MAIN, C.VENOM)
+    box:SetFont(STANDARD_TEXT_FONT, fontSize or 10, "OUTLINE")
+    box:SetTextColor(C.TOXIC[1], C.TOXIC[2], C.TOXIC[3], 1)
+    box:SetJustifyH("CENTER")
+    box:SetAutoFocus(false)
+    box:SetNumeric(true)
+    box:SetMaxLetters(3)
+    box:SetTextInsets(2, 2, 0, 0)
+    box:Hide()
+
+    function box:BeginEdit(triggerBtn)
+        self.triggerBtn = triggerBtn
+        self.cancelled = false
+        self.committed = false
+        if triggerBtn then
+            triggerBtn:Hide()
+        end
+        self:SetText(tostring(getVal() or 0))
+        self:Show()
+        self:SetFocus()
+        self:HighlightText()
+    end
+
+    function box:CancelEdit()
+        self.cancelled = true
+        self.committed = false
+        self:ClearFocus()
+        self:Hide()
+        if self.triggerBtn then
+            self.triggerBtn:Show()
+        end
+    end
+
+    box:SetScript("OnEnterPressed", function(self)
+        self.committed = true
+        local num = tonumber(self:GetText()) or 0
+        self:ClearFocus()
+        commitVal(num)
+    end)
+
+    box:SetScript("OnEscapePressed", function(self)
+        self.cancelled = true
+        self:ClearFocus()
+    end)
+
+    box:SetScript("OnEditFocusLost", function(self)
+        if not self.cancelled and not self.committed then
+            self.committed = true
+            local num = tonumber(self:GetText()) or 0
+            commitVal(num)
+        end
+        self.cancelled = false
+        self.committed = false
+        self:Hide()
+        if self.triggerBtn then
+            self.triggerBtn:Show()
+        end
+    end)
+
+    return box
+end
+
 -- =========================================================================
 -- 1. Ultra-Minimalist Floating MH / OH Mini-Bar (Under Player Portrait)
 -- =========================================================================
@@ -974,12 +1040,38 @@ function UI:CreateStockDrawer()
             PC.Stock:AdjustTarget(familyKey, -step)
         end)
 
-        local ratioText = row:CreateFontString(nil, "OVERLAY")
+        local ratioBtn = CreateFrame("Button", nil, row)
+        ratioBtn:SetSize(56, 18)
+        ratioBtn:SetPoint("RIGHT", minusBtn, "LEFT", -4, 0)
+
+        local ratioHover = ratioBtn:CreateTexture(nil, "HIGHLIGHT")
+        ratioHover:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.16)
+        ratioHover:SetAllPoints(ratioBtn)
+
+        local ratioText = ratioBtn:CreateFontString(nil, "OVERLAY")
         ratioText:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
-        ratioText:SetPoint("RIGHT", minusBtn, "LEFT", -8, 0)
+        ratioText:SetPoint("RIGHT", ratioBtn, "RIGHT", -4, 0)
         ratioText:SetJustifyH("RIGHT")
         SetColor(ratioText, C.TOXIC)
         row.ratioText = ratioText
+
+        local ratioInput = CreateInlineNumberInput(row, 52, 18, 11, function()
+            return PC.Stock:GetTarget(familyKey)
+        end, function(val)
+            PC.Stock:SetTarget(familyKey, val)
+        end)
+        ratioInput:SetPoint("RIGHT", minusBtn, "LEFT", -4, 0)
+        row.ratioInput = ratioInput
+
+        ratioBtn:SetScript("OnClick", function(self)
+            ratioInput:BeginEdit(self)
+        end)
+        ratioBtn:SetScript("OnEnter", function()
+            row:GetScript("OnEnter")(row)
+        end)
+        ratioBtn:SetScript("OnLeave", function()
+            row:GetScript("OnLeave")(row)
+        end)
 
         self.quotaRows[familyKey] = row
     end
@@ -1050,12 +1142,38 @@ function UI:CreateStockDrawer()
                 PC.Stock:AdjustTarget(directKey, -step)
             end)
 
-            local ratioText = row:CreateFontString(nil, "OVERLAY")
+            local ratioBtn = CreateFrame("Button", nil, row)
+            ratioBtn:SetSize(56, 18)
+            ratioBtn:SetPoint("RIGHT", minusBtn, "LEFT", -4, 0)
+
+            local ratioHover = ratioBtn:CreateTexture(nil, "HIGHLIGHT")
+            ratioHover:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.16)
+            ratioHover:SetAllPoints(ratioBtn)
+
+            local ratioText = ratioBtn:CreateFontString(nil, "OVERLAY")
             ratioText:SetFont(STANDARD_TEXT_FONT, 11, "OUTLINE")
-            ratioText:SetPoint("RIGHT", minusBtn, "LEFT", -8, 0)
+            ratioText:SetPoint("RIGHT", ratioBtn, "RIGHT", -4, 0)
             ratioText:SetJustifyH("RIGHT")
             SetColor(ratioText, C.TOXIC)
             row.ratioText = ratioText
+
+            local ratioInput = CreateInlineNumberInput(row, 52, 18, 11, function()
+                return PC.Stock:GetTarget(directKey)
+            end, function(val)
+                PC.Stock:SetTarget(directKey, val)
+            end)
+            ratioInput:SetPoint("RIGHT", minusBtn, "LEFT", -4, 0)
+            row.ratioInput = ratioInput
+
+            ratioBtn:SetScript("OnClick", function(self)
+                ratioInput:BeginEdit(self)
+            end)
+            ratioBtn:SetScript("OnEnter", function()
+                row:GetScript("OnEnter")(row)
+            end)
+            ratioBtn:SetScript("OnLeave", function()
+                row:GetScript("OnLeave")(row)
+            end)
 
             self.directQuotaRows[directKey] = row
         end
@@ -1779,8 +1897,14 @@ function UI:SetActiveTab(tabKey, silent)
 
     if isRaid then
         self:UpdateRaidTab()
+        if not silent and self.stockDrawer and self.stockDrawer:IsShown() and PC.Raid and PC.Raid.MaybeAutoScan then
+            PC.Raid:MaybeAutoScan(0.15)
+        end
     else
         self:UpdateStockDrawer()
+    end
+    if self.UpdateRaidBarLayout and not InCombatLockdown() then
+        self:UpdateRaidBarLayout()
     end
 end
 
@@ -1808,17 +1932,14 @@ function UI:CreateRaidTab(panel)
     local ahStatusText = statusBar:CreateFontString(nil, "OVERLAY")
     ahStatusText:SetFont(STANDARD_TEXT_FONT, 10, "")
     ahStatusText:SetPoint("LEFT", ahDot, "RIGHT", 6, 0)
-    ahStatusText:SetPoint("RIGHT", statusBar, "RIGHT", -122, 0)
+    ahStatusText:SetPoint("RIGHT", statusBar, "RIGHT", -144, 0)
     ahStatusText:SetJustifyH("LEFT")
     ahStatusText:SetWordWrap(false)
     SetColor(ahStatusText, C.TEXT_MUTED)
     self.raidAhStatusText = ahStatusText
 
-    local openAtAHRow = CreateDarkCheckbox(statusBar, 114, PC:L("RAID_OPEN_AT_AH"), function()
-        if PC.db then
-            PC.db.openAtAH = not (PC.db.openAtAH ~= false)
-            UI:UpdateRaidTab()
-        end
+    local openAtAHRow = CreateDarkCheckbox(statusBar, 136, PC:L("RAID_OPEN_AT_AH"), function()
+        PC:ToggleOpenAtAH()
     end, "RAID_OPEN_AT_AH_TIP")
     openAtAHRow:SetPoint("RIGHT", statusBar, "RIGHT", -4, 0)
     openAtAHRow.label:SetFont(STANDARD_TEXT_FONT, 10, "")
@@ -1872,11 +1993,150 @@ function UI:CreateRaidTab(panel)
     self.raidClearMailBtn = clearMailBtn
 
     -- ---------------------------------------------------------------------
+    -- Top Bar Row 2B: Floating Raid Consums & Explosives Bar Controls
+    -- ---------------------------------------------------------------------
+    local raidBarControls = CreateFrame("Frame", nil, content, "BackdropTemplate")
+    raidBarControls:SetSize(RAID_INNER_WIDTH, 24)
+    raidBarControls:SetPoint("TOPLEFT", filterBar, "BOTTOMLEFT", 0, -5)
+    ApplyBackdrop(raidBarControls, C.BG_PANEL, C.BORDER)
+    self.raidBarControls = raidBarControls
+
+    local rbShowRow = CreateDarkCheckbox(raidBarControls, 118, PC:L("RAIDBAR_SHOW_LABEL"), function()
+        PC:ToggleRaidBar()
+    end, "RAIDBAR_SHOW_TIP")
+    rbShowRow:SetPoint("LEFT", raidBarControls, "LEFT", 4, 0)
+    rbShowRow.label:SetFont(STANDARD_TEXT_FONT, 10, "")
+    self.raidBarShowRow = rbShowRow
+
+    local rbLockRow = CreateDarkCheckbox(raidBarControls, 94, PC:L("RAIDBAR_LOCK_LABEL"), function()
+        PC:ToggleRaidBarLock()
+    end, "RAIDBAR_LOCK_TIP")
+    rbLockRow:SetPoint("LEFT", rbShowRow, "RIGHT", 4, 0)
+    rbLockRow.label:SetFont(STANDARD_TEXT_FONT, 10, "")
+    self.raidBarLockRow = rbLockRow
+
+    -- Columns selector (1..12 icons per row)
+    local rbColsBox = CreateFrame("Frame", nil, raidBarControls)
+    rbColsBox:SetSize(112, 20)
+    rbColsBox:SetPoint("LEFT", rbLockRow, "RIGHT", 6, 0)
+    rbColsBox:EnableMouse(true)
+    rbColsBox:EnableMouseWheel(true)
+    rbColsBox:SetScript("OnMouseWheel", function(_, delta)
+        PC:SetRaidBarPerRow(PC:GetRaidBarPerRow() + (delta > 0 and 1 or -1))
+    end)
+    rbColsBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(PC:L("RAIDBAR_COLS_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], 1, true)
+        GameTooltip:Show()
+    end)
+    rbColsBox:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    local rbColsLabel = rbColsBox:CreateFontString(nil, "OVERLAY")
+    rbColsLabel:SetFont(STANDARD_TEXT_FONT, 10, "")
+    rbColsLabel:SetPoint("LEFT", rbColsBox, "LEFT", 0, 0)
+    SetColor(rbColsLabel, C.TEXT_MUTED)
+    rbColsLabel:SetText(PC:L("RAIDBAR_COLS_LABEL"))
+    self.raidBarColsLabel = rbColsLabel
+
+    local rbColsPlus = CreateDarkButton(rbColsBox, 16, 16, "+", 11)
+    rbColsPlus:SetPoint("RIGHT", rbColsBox, "RIGHT", 0, 0)
+    rbColsPlus:SetScript("OnClick", function()
+        PC:SetRaidBarPerRow(PC:GetRaidBarPerRow() + 1)
+    end)
+
+    local rbColsVal = rbColsBox:CreateFontString(nil, "OVERLAY")
+    rbColsVal:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    rbColsVal:SetPoint("RIGHT", rbColsPlus, "LEFT", -2, 0)
+    rbColsVal:SetWidth(22)
+    rbColsVal:SetJustifyH("CENTER")
+    SetColor(rbColsVal, C.TOXIC)
+    rbColsVal:SetText("6")
+    self.raidBarColsVal = rbColsVal
+
+    local rbColsMinus = CreateDarkButton(rbColsBox, 16, 16, "-", 11)
+    rbColsMinus:SetPoint("RIGHT", rbColsVal, "LEFT", -2, 0)
+    rbColsMinus:SetScript("OnClick", function()
+        PC:SetRaidBarPerRow(PC:GetRaidBarPerRow() - 1)
+    end)
+
+    -- Scale selector (50%..200%, wheel + right-click reset)
+    local rbScaleBox = CreateFrame("Frame", nil, raidBarControls)
+    rbScaleBox:SetSize(156, 20)
+    rbScaleBox:SetPoint("RIGHT", raidBarControls, "RIGHT", -6, 0)
+    rbScaleBox:EnableMouse(true)
+    rbScaleBox:EnableMouseWheel(true)
+    rbScaleBox:SetScript("OnMouseWheel", function(_, delta)
+        if InCombatLockdown() then
+            PC:Print(PC:L("MSG_IN_COMBAT"))
+            return
+        end
+        local step = IsShiftKeyDown() and 0.01 or PC.HUD_SCALE_STEP
+        PC:SetRaidBarScale(PC:GetRaidBarScale() + (delta > 0 and step or -step), true)
+    end)
+    rbScaleBox:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then
+            if InCombatLockdown() then
+                PC:Print(PC:L("MSG_IN_COMBAT"))
+                return
+            end
+            PC:SetRaidBarScale(PC.Defaults.DB.raidBarScale, true)
+        end
+    end)
+    rbScaleBox:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(PC:L("RAIDBAR_SCALE_TIP"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3], 1, true)
+        GameTooltip:Show()
+    end)
+    rbScaleBox:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    local rbScaleLabel = rbScaleBox:CreateFontString(nil, "OVERLAY")
+    rbScaleLabel:SetFont(STANDARD_TEXT_FONT, 10, "")
+    rbScaleLabel:SetPoint("LEFT", rbScaleBox, "LEFT", 0, 0)
+    SetColor(rbScaleLabel, C.TEXT_MUTED)
+    rbScaleLabel:SetText(PC:L("RAIDBAR_SCALE_LABEL"))
+    self.raidBarScaleLabel = rbScaleLabel
+
+    local rbScalePlus = CreateDarkButton(rbScaleBox, 16, 16, "+", 11)
+    rbScalePlus:SetPoint("RIGHT", rbScaleBox, "RIGHT", 0, 0)
+    rbScalePlus:SetScript("OnClick", function()
+        if InCombatLockdown() then
+            PC:Print(PC:L("MSG_IN_COMBAT"))
+            return
+        end
+        local step = IsShiftKeyDown() and 0.01 or PC.HUD_SCALE_STEP
+        PC:SetRaidBarScale(PC:GetRaidBarScale() + step, true)
+    end)
+
+    local rbScaleVal = rbScaleBox:CreateFontString(nil, "OVERLAY")
+    rbScaleVal:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    rbScaleVal:SetPoint("RIGHT", rbScalePlus, "LEFT", -2, 0)
+    rbScaleVal:SetWidth(36)
+    rbScaleVal:SetJustifyH("CENTER")
+    SetColor(rbScaleVal, C.TOXIC)
+    rbScaleVal:SetText("100%")
+    self.raidBarScaleVal = rbScaleVal
+
+    local rbScaleMinus = CreateDarkButton(rbScaleBox, 16, 16, "-", 11)
+    rbScaleMinus:SetPoint("RIGHT", rbScaleVal, "LEFT", -2, 0)
+    rbScaleMinus:SetScript("OnClick", function()
+        if InCombatLockdown() then
+            PC:Print(PC:L("MSG_IN_COMBAT"))
+            return
+        end
+        local step = IsShiftKeyDown() and 0.01 or PC.HUD_SCALE_STEP
+        PC:SetRaidBarScale(PC:GetRaidBarScale() - step, true)
+    end)
+
+    -- ---------------------------------------------------------------------
     -- Conflict Error Banner (shown ONLY when non-stackable conflict exists)
     -- ---------------------------------------------------------------------
     local conflictBanner = CreateFrame("Frame", nil, content, "BackdropTemplate")
     conflictBanner:SetSize(RAID_INNER_WIDTH, 24)
-    conflictBanner:SetPoint("TOPLEFT", filterBar, "BOTTOMLEFT", 0, -5)
+    conflictBanner:SetPoint("TOPLEFT", raidBarControls, "BOTTOMLEFT", 0, -5)
     ApplyBackdrop(conflictBanner, { 0.22, 0.04, 0.04, 0.96 }, C.RED)
     conflictBanner:Hide()
 
@@ -1895,7 +2155,7 @@ function UI:CreateRaidTab(panel)
     -- ---------------------------------------------------------------------
     local colHeader = CreateFrame("Frame", nil, content, "BackdropTemplate")
     colHeader:SetSize(RAID_INNER_WIDTH, 18)
-    colHeader:SetPoint("TOPLEFT", filterBar, "BOTTOMLEFT", 0, -5)
+    colHeader:SetPoint("TOPLEFT", raidBarControls, "BOTTOMLEFT", 0, -5)
     ApplyBackdrop(colHeader, C.BG_PANEL, C.BORDER)
     self.raidColHeader = colHeader
 
@@ -2343,14 +2603,51 @@ function UI:GetOrCreateRaidItemRow(index)
         end
     end)
 
-    local qtyText = qtyBox:CreateFontString(nil, "OVERLAY")
+    local qtyClickBtn = CreateFrame("Button", nil, qtyBox)
+    qtyClickBtn:SetPoint("LEFT", minusBtn, "RIGHT", 2, 0)
+    qtyClickBtn:SetPoint("RIGHT", plusBtn, "LEFT", -2, 0)
+    qtyClickBtn:SetHeight(18)
+
+    local qtyHover = qtyClickBtn:CreateTexture(nil, "HIGHLIGHT")
+    qtyHover:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.16)
+    qtyHover:SetAllPoints(qtyClickBtn)
+
+    local qtyText = qtyClickBtn:CreateFontString(nil, "OVERLAY")
     qtyText:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
-    qtyText:SetPoint("LEFT", minusBtn, "RIGHT", 2, 0)
-    qtyText:SetPoint("RIGHT", plusBtn, "LEFT", -2, 0)
+    qtyText:SetAllPoints(qtyClickBtn)
     qtyText:SetJustifyH("CENTER")
     qtyText:SetWordWrap(false)
     SetColor(qtyText, C.TEXT_MUTED)
     row.qtyText = qtyText
+    row.qtyClickBtn = qtyClickBtn
+
+    local qtyInput = CreateInlineNumberInput(qtyBox, 74, 18, 10, function()
+        if row.itemID and PC.Raid then
+            local _, target = PC.Raid:GetItemConfig(row.itemID)
+            return target
+        end
+        return 0
+    end, function(val)
+        if row.itemID and PC.Raid then
+            PC.Raid:SetItemTarget(row.itemID, val)
+        end
+    end)
+    qtyInput:SetPoint("LEFT", minusBtn, "RIGHT", 2, 0)
+    qtyInput:SetPoint("RIGHT", plusBtn, "LEFT", -2, 0)
+    row.qtyInput = qtyInput
+
+    qtyClickBtn:SetScript("OnClick", function(self)
+        if row.itemID then
+            qtyInput:BeginEdit(self)
+        end
+    end)
+    qtyClickBtn:SetScript("OnEnter", function()
+        row:ShowItemTooltip()
+    end)
+    qtyClickBtn:SetScript("OnLeave", function()
+        SetBorderColor(row, row.baseBorder or C.BORDER)
+        GameTooltip:Hide()
+    end)
 
     qtyBox:SetScript("OnMouseWheel", function(_, delta)
         if row.itemID and PC.Raid then
@@ -2499,6 +2796,7 @@ function UI:UpdateRaidTab()
     end
     self.raidOpenAtAHRow.label:SetText(PC:L("RAID_OPEN_AT_AH"))
     self.raidOpenAtAHRow:SetCheckedVisual(not (PC.db and PC.db.openAtAH == false))
+    self:UpdateRaidBarControls()
 
     -- 2) Filter Pills & Clear Pending Mail Button
     for fKey, fbtn in pairs(self.raidFilterButtons) do
@@ -2534,7 +2832,7 @@ function UI:UpdateRaidTab()
         self.raidColHeader:SetPoint("TOPLEFT", self.raidConflictBanner, "BOTTOMLEFT", 0, -5)
     else
         self.raidConflictBanner:Hide()
-        self.raidColHeader:SetPoint("TOPLEFT", self.raidFilterBar, "BOTTOMLEFT", 0, -5)
+        self.raidColHeader:SetPoint("TOPLEFT", self.raidBarControls, "BOTTOMLEFT", 0, -5)
     end
 
     self.raidColItem:SetText(PC:L("RAID_COL_ITEM"))
@@ -2616,8 +2914,16 @@ function UI:UpdateRaidTab()
         else
             -- "need_prepare" or "error"
             SetBorderColor(cb, ps.step == "error" and C.RED or C.AMBER)
-            cb.sub:SetText(ps.errorMsg or PC:L("RAID_CONFIRM_CHECKING"))
-            SetColor(cb.sub, ps.step == "error" and C.RED or C.AMBER)
+            if ps.step == "error" then
+                cb.sub:SetText(ps.errorMsg or PC:L("RAID_CONFIRM_CHECKING"))
+                SetColor(cb.sub, C.RED)
+            elseif ps.scanEstimatedTotal and ps.scanEstimatedTotal > 0 then
+                cb.sub:SetText(PC:L("RAID_CONFIRM_LOCK_EST", PC.Raid:FormatMoney(ps.scanEstimatedTotal)))
+                SetColor(cb.sub, C.AMBER)
+            else
+                cb.sub:SetText(PC:L("RAID_CONFIRM_LOCK_REQ"))
+                SetColor(cb.sub, C.AMBER)
+            end
             buyBtn.label:SetText(PC:L("RAID_CONFIRM_BTN_CHECK"))
             buyBtn.isDisabled = false
             buyBtn.activeBorder = C.AMBER
@@ -2632,9 +2938,6 @@ function UI:UpdateRaidTab()
     -- 5) Populate Scrollable Consumables Table
     for _, hdr in ipairs(self.raidCatPool) do
         hdr:Hide()
-    end
-    for _, row in ipairs(self.raidRowPool) do
-        row:Hide()
     end
     if self.raidFlaskHint then
         self.raidFlaskHint:Hide()
@@ -2706,6 +3009,9 @@ function UI:UpdateRaidTab()
                 local isConflict = (conflicts.conflictingItems[itemID] ~= nil)
                 local est = PC.Raid:EstimateItemCost(itemID, missing)
 
+                if row.qtyInput and row.qtyInput:IsShown() and row.itemID ~= itemID then
+                    row.qtyInput:CancelEdit()
+                end
                 row.itemID = itemID
                 row.defaultStep = item.defaultStep or 5
                 row.isConflict = isConflict
@@ -2846,6 +3152,16 @@ function UI:UpdateRaidTab()
             end
 
             y = y - 4
+        end
+    end
+
+    for i = rowPoolIdx + 1, #self.raidRowPool do
+        local unusedRow = self.raidRowPool[i]
+        if unusedRow then
+            if unusedRow.qtyInput and unusedRow.qtyInput:IsShown() then
+                unusedRow.qtyInput:CancelEdit()
+            end
+            unusedRow:Hide()
         end
     end
 
@@ -3002,13 +3318,22 @@ function UI:SetStockDrawerOpen(open)
     end
 
     if open then
+        if PC.Raid and PC.Raid:IsAHOpen() and not self.openedByVendor and self.activeTab ~= "raid" then
+            self:SetActiveTab("raid", true)
+        end
         self:UpdateStockDrawer()
         if self.activeTab == "raid" then
             self:UpdateRaidTab()
         end
         self.stockDrawer:Show()
+        if self.activeTab == "raid" and PC.Raid and PC.Raid.MaybeAutoScan then
+            PC.Raid:MaybeAutoScan(0.15)
+        end
     else
         self.stockDrawer:Hide()
+    end
+    if self.UpdateRaidBarLayout and not InCombatLockdown() then
+        self:UpdateRaidBarLayout()
     end
 end
 
@@ -3041,6 +3366,835 @@ function UI:OnVendorClosed()
     self:UpdateStockDrawer()
 end
 
+-- =========================================================================
+-- 2C. Floating 1-Click Raid Consumables & Explosives Bar (Combat-Safe)
+-- =========================================================================
+local RAIDBAR_BTN_SIZE = 34
+local RAIDBAR_GAP = 4
+local RAIDBAR_PAD = 5
+local RAIDBAR_WARN_SECONDS = 180
+
+local RAIDBAR_BUFF_CATS = {
+    agility = true,
+    strength = true,
+    ap = true,
+    flask = true,
+    food = true,
+    add_food = true,
+    stamina = true,
+}
+
+local function FormatShortBuffTime(sec)
+    if not sec or sec <= 0 then
+        return ""
+    elseif sec < 60 then
+        return string.format("%ds", math.ceil(sec))
+    elseif sec < 3600 then
+        return string.format("%dm", math.ceil(sec / 60))
+    else
+        return string.format("%dh", math.ceil(sec / 3600))
+    end
+end
+
+local function ScanPlayerBuffs()
+    local bySpellID = {}
+    local byName = {}
+    local wellFedSec = nil
+    local now = GetTime()
+
+    local function RecordAura(name, expirationTime, spellID)
+        if not name then
+            return
+        end
+        local rem = (expirationTime and expirationTime > 0) and math.max(0, expirationTime - now) or 99999
+        if spellID then
+            bySpellID[spellID] = rem
+        end
+        local lower = string.lower(name)
+        byName[lower] = rem
+        if string.find(lower, "well fed", 1, true) or string.find(lower, "bien nourri", 1, true) then
+            if not wellFedSec or rem > wellFedSec then
+                wellFedSec = rem
+            end
+        end
+    end
+
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+        local i = 1
+        while true do
+            local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            if not aura then
+                break
+            end
+            RecordAura(aura.name, aura.expirationTime, aura.spellId)
+            i = i + 1
+        end
+    elseif UnitBuff then
+        local i = 1
+        while true do
+            local name, _, _, _, _, expirationTime, _, _, _, spellID = UnitBuff("player", i)
+            if not name then
+                break
+            end
+            RecordAura(name, expirationTime, spellID)
+            i = i + 1
+        end
+    end
+
+    return bySpellID, byName, wellFedSec
+end
+
+function UI:UpdateRaidBarControls()
+    if self.raidBarShowRow then
+        self.raidBarShowRow.label:SetText(PC:L("RAIDBAR_SHOW_LABEL"))
+        self.raidBarShowRow:SetCheckedVisual(not (PC.db and PC.db.raidBarShown == false))
+    end
+    if self.raidBarLockRow then
+        self.raidBarLockRow.label:SetText(PC:L("RAIDBAR_LOCK_LABEL"))
+        self.raidBarLockRow:SetCheckedVisual(PC.db and PC.db.raidBarLocked == true)
+    end
+    if self.raidBarColsLabel then
+        self.raidBarColsLabel:SetText(PC:L("RAIDBAR_COLS_LABEL"))
+    end
+    if self.raidBarColsVal then
+        self.raidBarColsVal:SetText(tostring(PC:GetRaidBarPerRow()))
+    end
+    if self.raidBarScaleLabel then
+        self.raidBarScaleLabel:SetText(PC:L("RAIDBAR_SCALE_LABEL"))
+    end
+    if self.raidBarScaleVal then
+        self.raidBarScaleVal:SetText(string.format("%d%%", math.floor((PC:GetRaidBarScale() * 100) + 0.5)))
+    end
+end
+
+function UI:CreateRaidBar()
+    local bar = CreateFrame("Frame", "PoisonCraftRaidBar", UIParent, "BackdropTemplate")
+    bar:SetSize(180, 44)
+    bar:SetFrameStrata("MEDIUM")
+    bar:SetFrameLevel(20)
+    bar:SetClampedToScreen(true)
+    bar:SetMovable(true)
+    bar:EnableMouse(true)
+    bar:RegisterForDrag("LeftButton")
+    ApplyBackdrop(bar, { C.BG_MAIN[1], C.BG_MAIN[2], C.BG_MAIN[3], 0.88 }, C.BORDER)
+    bar:Hide()
+
+    local function StartBarDrag()
+        if not InCombatLockdown() and not (PC.db and PC.db.raidBarLocked) then
+            bar:StartMoving()
+        end
+    end
+
+    local function StopBarDrag()
+        bar:StopMovingOrSizing()
+        local point, _, relativePoint, x, y = bar:GetPoint(1)
+        if PC.db then
+            PC.db.raidBarPos = {
+                point = point or "CENTER",
+                relativePoint = relativePoint or "CENTER",
+                x = math.floor((x or 0) + 0.5),
+                y = math.floor((y or 0) + 0.5),
+            }
+        end
+    end
+
+    bar:SetScript("OnDragStart", StartBarDrag)
+    bar:SetScript("OnDragStop", StopBarDrag)
+
+    -- 2px Electric Lime accent strip (re-anchored left or top depending on layout)
+    local accent = bar:CreateTexture(nil, "OVERLAY")
+    accent:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 1)
+    bar.accent = accent
+
+    -- Slim logo handle: Left-Click opens Raid tab | Right-Click locks | Drag moves | Shift+Wheel resizes
+    local handle = CreateFrame("Button", "PoisonCraftRaidBarHandle", bar, "BackdropTemplate")
+    handle:SetSize(16, 36)
+    handle:SetFrameLevel(22)
+    ApplyBackdrop(handle, C.BG_PANEL, C.BORDER)
+    handle:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    handle:RegisterForDrag("LeftButton")
+    handle:EnableMouseWheel(true)
+
+    local handleHover = handle:CreateTexture(nil, "HIGHLIGHT")
+    handleHover:SetColorTexture(1, 1, 1, 0.12)
+    handleHover:SetPoint("TOPLEFT", handle, "TOPLEFT", 1, -1)
+    handleHover:SetPoint("BOTTOMRIGHT", handle, "BOTTOMRIGHT", -1, 1)
+
+    local handleIcon = handle:CreateTexture(nil, "ARTWORK")
+    handleIcon:SetSize(13, 13)
+    handleIcon:SetPoint("CENTER", 0, 0)
+    handleIcon:SetTexture(LOGO_TEXTURE)
+    handleIcon:SetTexCoord(0, 1, 0, 1)
+
+    handle:SetScript("OnClick", function(_, mouseButton)
+        if mouseButton == "RightButton" then
+            PC:ToggleRaidBarLock()
+        else
+            UI:OpenRaidTab()
+        end
+    end)
+    handle:SetScript("OnDragStart", StartBarDrag)
+    handle:SetScript("OnDragStop", StopBarDrag)
+    handle:SetScript("OnMouseWheel", function(_, delta)
+        if not IsShiftKeyDown() then
+            return
+        end
+        if InCombatLockdown() then
+            PC:Print(PC:L("MSG_IN_COMBAT"))
+            return
+        end
+        PC:SetRaidBarScale(PC:GetRaidBarScale() + (delta > 0 and PC.HUD_SCALE_STEP or -PC.HUD_SCALE_STEP), true)
+    end)
+    handle:SetScript("OnEnter", function(self)
+        SetBorderColor(self, C.VENOM)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(C.HEX_TEXT .. "Poison" .. C.HEX_TOXIC .. "Craft" .. C.HEX_RESET .. " — " .. PC:L("RAIDBAR_TITLE"))
+        GameTooltip:AddLine(PC:L("RAIDBAR_HANDLE_CLICK"), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+        GameTooltip:AddLine(PC:L("RAIDBAR_HANDLE_RIGHT"), C.TEXT_PRIMARY[1], C.TEXT_PRIMARY[2], C.TEXT_PRIMARY[3])
+        if PC.db and PC.db.raidBarLocked then
+            GameTooltip:AddLine(PC:L("RAIDBAR_HANDLE_LOCKED"), C.AMBER[1], C.AMBER[2], C.AMBER[3])
+        else
+            GameTooltip:AddLine(PC:L("RAIDBAR_HANDLE_DRAG"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+        end
+        GameTooltip:AddLine(PC:L("RAIDBAR_HANDLE_WHEEL"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+        GameTooltip:Show()
+    end)
+    handle:SetScript("OnLeave", function(self)
+        SetBorderColor(self, C.BORDER)
+        GameTooltip:Hide()
+    end)
+    bar.handle = handle
+
+    -- Compact empty-state helper button (only visible when Raid tab is open & 0 items checked)
+    local emptyBtn = CreateDarkButton(bar, 134, 22, PC:L("RAIDBAR_EMPTY_BTN"), 10)
+    emptyBtn:SetPoint("LEFT", handle, "RIGHT", 5, 0)
+    SetColor(emptyBtn.label, C.TEXT_MUTED)
+    emptyBtn:SetScript("OnClick", function()
+        UI:OpenRaidTab()
+    end)
+    emptyBtn:Hide()
+    bar.emptyBtn = emptyBtn
+
+    -- Lightweight 1s buff timer refresh while the Raid Bar is visible
+    bar.elapsed = 0
+    bar:SetScript("OnUpdate", function(self, dt)
+        self.elapsed = self.elapsed + dt
+        if self.elapsed >= 1.0 then
+            self.elapsed = 0
+            UI:UpdateRaidBarVisuals()
+        end
+    end)
+
+    self.raidBar = bar
+    self.raidBarButtons = {}
+    self.raidBarVisibleItems = {}
+    self.pendingRaidBarUpdate = false
+    self.raidBarDragSource = nil
+    self.raidBarDragTarget = nil
+
+    -- Floating ghost icon shown while drag-reordering Raid Bar icons
+    local ghost = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+    ghost:SetSize(RAIDBAR_BTN_SIZE, RAIDBAR_BTN_SIZE)
+    ghost:SetFrameStrata("TOOLTIP")
+    ghost:SetAlpha(0.85)
+    ghost:EnableMouse(false)
+    ApplyBackdrop(ghost, C.BG_PANEL, C.VENOM)
+    local ghostIcon = ghost:CreateTexture(nil, "ARTWORK")
+    ghostIcon:SetPoint("TOPLEFT", ghost, "TOPLEFT", 2, -2)
+    ghostIcon:SetPoint("BOTTOMRIGHT", ghost, "BOTTOMRIGHT", -2, 2)
+    ghostIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ghost.icon = ghostIcon
+    ghost:Hide()
+
+    ghost:SetScript("OnUpdate", function(self)
+        if not UI.raidBarDragSource or InCombatLockdown() then
+            UI:CancelRaidBarIconDrag()
+            return
+        end
+        local cx, cy = GetCursorPosition()
+        local gs = self:GetEffectiveScale()
+        if gs and gs > 0 then
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", UIParent, "BOTTOMLEFT", cx / gs, cy / gs)
+        end
+
+        local hoveredBtn = nil
+        for _, btn in ipairs(UI.raidBarButtons) do
+            if btn:IsShown() and btn.itemID then
+                local bs = btn:GetEffectiveScale()
+                if bs and bs > 0 then
+                    local bx, by = cx / bs, cy / bs
+                    local l, r, b, t = btn:GetLeft(), btn:GetRight(), btn:GetBottom(), btn:GetTop()
+                    if l and r and b and t and bx >= l and bx <= r and by >= b and by <= t then
+                        hoveredBtn = btn
+                        break
+                    end
+                end
+            end
+        end
+
+        if UI.raidBarDragTarget ~= hoveredBtn then
+            if UI.raidBarDragTarget and UI.raidBarDragTarget.dropHighlight then
+                UI.raidBarDragTarget.dropHighlight:Hide()
+            end
+            UI.raidBarDragTarget = hoveredBtn
+            if hoveredBtn and hoveredBtn ~= UI.raidBarDragSource and hoveredBtn.dropHighlight then
+                hoveredBtn.dropHighlight:Show()
+            end
+        end
+    end)
+    self.raidBarDragGhost = ghost
+
+    PC:RegisterEventHandler("PLAYER_ENTERING_WORLD", function()
+        self:UpdateRaidBarLayout()
+    end)
+    PC:RegisterEventHandler("BAG_UPDATE_DELAYED", function()
+        self:UpdateRaidBarVisuals()
+        self:UpdateRaidBarCooldowns()
+    end)
+    PC:RegisterEventHandler("BAG_UPDATE_COOLDOWN", function()
+        self:UpdateRaidBarCooldowns()
+    end)
+    PC:RegisterEventHandler("SPELL_UPDATE_COOLDOWN", function()
+        self:UpdateRaidBarCooldowns()
+    end)
+    PC:RegisterEventHandler("UNIT_AURA", function(_, unit)
+        if unit == "player" then
+            self:UpdateRaidBarVisuals()
+        end
+    end)
+    PC:RegisterEventHandler("PLAYER_REGEN_DISABLED", function()
+        self:CancelRaidBarIconDrag()
+    end)
+    PC:RegisterEventHandler("PLAYER_REGEN_ENABLED", function()
+        if self.pendingRaidBarUpdate then
+            self.pendingRaidBarUpdate = false
+            self:UpdateRaidBarLayout()
+        end
+    end)
+end
+
+function UI:CancelRaidBarIconDrag()
+    if self.raidBarDragSource then
+        self.raidBarDragSource:SetAlpha(1.0)
+        self.raidBarDragSource = nil
+    end
+    if self.raidBarDragTarget and self.raidBarDragTarget.dropHighlight then
+        self.raidBarDragTarget.dropHighlight:Hide()
+    end
+    self.raidBarDragTarget = nil
+    if self.raidBarDragGhost then
+        self.raidBarDragGhost:Hide()
+    end
+end
+
+function UI:MoveRaidBarItem(srcItemID, dstItemID)
+    if not srcItemID or not dstItemID or srcItemID == dstItemID or not PC.charDB then
+        return
+    end
+    -- Build current ordered itemID list from visible items
+    local order = {}
+    local seen = {}
+    for _, item in ipairs(self.raidBarVisibleItems or {}) do
+        if item.itemID and not seen[item.itemID] then
+            seen[item.itemID] = true
+            table.insert(order, item.itemID)
+        end
+    end
+
+    local srcIdx, dstIdx = nil, nil
+    for i, id in ipairs(order) do
+        if id == srcItemID then
+            srcIdx = i
+        elseif id == dstItemID then
+            dstIdx = i
+        end
+    end
+    if not srcIdx or not dstIdx then
+        return
+    end
+
+    table.remove(order, srcIdx)
+    table.insert(order, dstIdx, srcItemID)
+
+    -- Preserve any currently unchecked items that had custom positions at the end
+    local saved = PC.charDB.raidBarOrder
+    if type(saved) == "table" then
+        for _, id in ipairs(saved) do
+            if not seen[id] then
+                seen[id] = true
+                table.insert(order, id)
+            end
+        end
+    end
+
+    PC.charDB.raidBarOrder = order
+    self:UpdateRaidBarLayout()
+end
+
+function UI:GetOrCreateRaidBarButton(index)
+    local btn = self.raidBarButtons[index]
+    if btn then
+        return btn
+    end
+
+    btn = CreateFrame(
+        "Button",
+        "PoisonCraftRaidBtn_" .. index,
+        self.raidBar,
+        "SecureActionButtonTemplate, BackdropTemplate"
+    )
+    btn:SetSize(RAIDBAR_BTN_SIZE, RAIDBAR_BTN_SIZE)
+    btn:SetFrameLevel(22)
+    btn:RegisterForClicks("LeftButtonUp")
+    btn:RegisterForDrag("RightButton", "LeftButton")
+    ApplyBackdrop(btn, C.BG_PANEL, C.BORDER)
+
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    btn.icon = icon
+
+    local hoverTex = btn:CreateTexture(nil, "HIGHLIGHT")
+    hoverTex:SetColorTexture(1, 1, 1, 0.16)
+    hoverTex:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    hoverTex:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+
+    local dropHighlight = btn:CreateTexture(nil, "OVERLAY")
+    dropHighlight:SetColorTexture(C.VENOM[1], C.VENOM[2], C.VENOM[3], 0.35)
+    dropHighlight:SetPoint("TOPLEFT", btn, "TOPLEFT", 1, -1)
+    dropHighlight:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -1, 1)
+    dropHighlight:Hide()
+    btn.dropHighlight = dropHighlight
+
+    btn:SetScript("OnDragStart", function(self, mouseButton)
+        if InCombatLockdown() or (PC.db and PC.db.raidBarLocked) or not self.itemID then
+            return
+        end
+        if mouseButton ~= "RightButton" and not IsShiftKeyDown() then
+            return
+        end
+        UI.raidBarDragSource = self
+        UI.raidBarDragTarget = nil
+        self:SetAlpha(0.35)
+        if UI.raidBarDragGhost then
+            UI.raidBarDragGhost.icon:SetTexture(PC.Data:GetItemIcon(self.itemID, 134400))
+            UI.raidBarDragGhost:SetScale(PC:GetRaidBarScale())
+            UI.raidBarDragGhost:Show()
+        end
+        GameTooltip:Hide()
+    end)
+
+    btn:SetScript("OnDragStop", function(self)
+        if UI.raidBarDragSource ~= self then
+            return
+        end
+        local srcID = self.itemID
+        local dstID = UI.raidBarDragTarget and UI.raidBarDragTarget.itemID or nil
+        UI:CancelRaidBarIconDrag()
+        if srcID and dstID and srcID ~= dstID and not InCombatLockdown() then
+            UI:MoveRaidBarItem(srcID, dstID)
+        end
+    end)
+
+    local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+    cd:SetPoint("TOPLEFT", btn, "TOPLEFT", 2, -2)
+    cd:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
+    if cd.SetDrawEdge then
+        cd:SetDrawEdge(false)
+    end
+    btn.cd = cd
+
+    -- High-visibility 2px pulsing alert border + subtle tint for missing / expiring raid buffs
+    local alertFrame = CreateFrame("Frame", nil, btn, "BackdropTemplate")
+    alertFrame:SetAllPoints(btn)
+    alertFrame:SetFrameLevel(btn:GetFrameLevel() + 1)
+    alertFrame:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        tile = false,
+        edgeSize = 2,
+        insets = { left = 2, right = 2, top = 2, bottom = 2 },
+    })
+    alertFrame:Hide()
+
+    local alertAnim = alertFrame:CreateAnimationGroup()
+    alertAnim:SetLooping("BOUNCE")
+    local alphaAnim = alertAnim:CreateAnimation("Alpha")
+    alphaAnim:SetFromAlpha(0.35)
+    alphaAnim:SetToAlpha(1.0)
+    alphaAnim:SetDuration(0.65)
+    alphaAnim:SetSmoothing("IN_OUT")
+    btn.alertFrame = alertFrame
+    btn.alertAnim = alertAnim
+
+    -- Keep text overlay above the pulsing alert border so timer / OFF / count stay razor-sharp
+    local textLayer = CreateFrame("Frame", nil, btn)
+    textLayer:SetAllPoints(btn)
+    textLayer:SetFrameLevel(btn:GetFrameLevel() + 2)
+
+    local timerBg = textLayer:CreateTexture(nil, "ARTWORK")
+    timerBg:SetColorTexture(0.043, 0.051, 0.059, 0.80)
+    timerBg:SetPoint("TOPLEFT", textLayer, "TOPLEFT", 2, -2)
+    timerBg:SetPoint("TOPRIGHT", textLayer, "TOPRIGHT", -2, -2)
+    timerBg:SetHeight(11)
+    timerBg:Hide()
+    btn.timerBg = timerBg
+
+    local timerText = textLayer:CreateFontString(nil, "OVERLAY")
+    timerText:SetFont(STANDARD_TEXT_FONT, 8, "OUTLINE")
+    timerText:SetPoint("CENTER", timerBg, "CENTER", 0, 0)
+    timerText:SetJustifyH("CENTER")
+    SetColor(timerText, C.TOXIC)
+    btn.timerText = timerText
+
+    local countText = textLayer:CreateFontString(nil, "OVERLAY")
+    countText:SetFont(STANDARD_TEXT_FONT, 10, "OUTLINE")
+    countText:SetPoint("BOTTOMRIGHT", textLayer, "BOTTOMRIGHT", -2, 2)
+    countText:SetJustifyH("RIGHT")
+    SetColor(countText, C.TEXT_PRIMARY)
+    btn.countText = countText
+
+    btn:SetScript("OnEnter", function(self)
+        if not self.itemID then
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local okSet = pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID)
+        if not okSet or GameTooltip:NumLines() == 0 then
+            GameTooltip:SetText(PC.Data:GetItemDisplayName(self.itemID), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+        end
+        GameTooltip:AddLine(" ")
+        local cnt = PC.GetItemCount(self.itemID, false, false) or 0
+        if self.activeBuffSec and self.activeBuffSec > 0 then
+            local remStr = (self.activeBuffSec >= 90000) and "OK" or FormatShortBuffTime(self.activeBuffSec)
+            GameTooltip:AddLine(PC:L("RAIDBAR_TIP_BUFF_ON", remStr), C.TOXIC[1], C.TOXIC[2], C.TOXIC[3])
+        elseif RAIDBAR_BUFF_CATS[self.categoryKey] then
+            GameTooltip:AddLine(PC:L("RAIDBAR_TIP_BUFF_OFF"), C.AMBER[1], C.AMBER[2], C.AMBER[3])
+        end
+        if cnt == 0 then
+            GameTooltip:AddLine(PC:L("RAIDBAR_TIP_EMPTY"), C.RED[1], C.RED[2], C.RED[3])
+        else
+            GameTooltip:AddLine(PC:L("STONE_STOCK", cnt), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+            GameTooltip:AddLine(PC:L("RAIDBAR_TIP_USE"), C.VENOM[1], C.VENOM[2], C.VENOM[3])
+        end
+        if not (PC.db and PC.db.raidBarLocked) then
+            GameTooltip:AddLine(PC:L("RAIDBAR_TIP_REORDER"), C.TEXT_MUTED[1], C.TEXT_MUTED[2], C.TEXT_MUTED[3])
+        end
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
+
+    self.raidBarButtons[index] = btn
+    return btn
+end
+
+function UI:ApplyRaidBarScale(scale, preserveCenter)
+    if not self.raidBar or InCombatLockdown() then
+        return
+    end
+
+    local newScale = math.max(PC.HUD_SCALE_MIN, math.min(PC.HUD_SCALE_MAX, scale or PC:GetRaidBarScale()))
+    local oldScale = self.raidBar:GetScale() or 1
+
+    if preserveCenter and math.abs(newScale - oldScale) > 0.0001 then
+        local cx, cy = self.raidBar:GetCenter()
+        local ux, uy = UIParent:GetCenter()
+        if cx and cy and ux and uy then
+            local dxUI = (cx * oldScale) - ux
+            local dyUI = (cy * oldScale) - uy
+            local newX = math.floor(((dxUI / newScale) * 100) + 0.5) / 100
+            local newY = math.floor(((dyUI / newScale) * 100) + 0.5) / 100
+
+            self.raidBar:SetScale(newScale)
+            self.raidBar:ClearAllPoints()
+            self.raidBar:SetPoint("CENTER", UIParent, "CENTER", newX, newY)
+
+            if PC.db then
+                PC.db.raidBarPos = {
+                    point = "CENTER",
+                    relativePoint = "CENTER",
+                    x = newX,
+                    y = newY,
+                }
+            end
+            return
+        end
+    end
+
+    self.raidBar:SetScale(newScale)
+end
+
+function UI:UpdateRaidBarCooldowns()
+    if not self.raidBar or not self.raidBar:IsShown() or not self.raidBarButtons then
+        return
+    end
+    for _, btn in ipairs(self.raidBarButtons) do
+        if btn:IsShown() and btn.itemID and btn.cd and PC.GetItemCooldown then
+            local start, duration, enable = PC.GetItemCooldown(btn.itemID)
+            if start and duration and duration > 0 and enable == 1 then
+                if CooldownFrame_Set then
+                    CooldownFrame_Set(btn.cd, start, duration, enable)
+                else
+                    btn.cd:SetCooldown(start, duration)
+                end
+            else
+                if btn.cd.Clear then
+                    btn.cd:Clear()
+                else
+                    btn.cd:SetCooldown(0, 0)
+                end
+            end
+        end
+    end
+end
+
+function UI:UpdateRaidBarVisuals()
+    if not self.raidBar or not self.raidBar:IsShown() or not self.raidBarButtons then
+        return
+    end
+    local bySpellID, byName, wellFedSec = ScanPlayerBuffs()
+
+    for _, btn in ipairs(self.raidBarButtons) do
+        if btn:IsShown() and btn.itemID then
+            local count = PC.GetItemCount(btn.itemID, false, false) or 0
+            btn.countText:SetText(tostring(count))
+
+            -- Refresh icon in case item cache finished loading
+            btn.icon:SetTexture(PC.Data:GetItemIcon(btn.itemID, 134400))
+
+            local buffSec = nil
+            if PC.GetItemSpell then
+                local spName, spID = PC.GetItemSpell(btn.itemID)
+                if spID and bySpellID[spID] then
+                    buffSec = bySpellID[spID]
+                elseif spName and byName[string.lower(spName)] then
+                    buffSec = byName[string.lower(spName)]
+                end
+            end
+            if not buffSec and btn.categoryKey == "food" and wellFedSec then
+                buffSec = wellFedSec
+            end
+            btn.activeBuffSec = buffSec
+
+            if count == 0 then
+                btn.icon:SetDesaturated(true)
+                btn.icon:SetAlpha(0.32)
+                SetColor(btn.countText, C.RED)
+            else
+                btn.icon:SetDesaturated(false)
+                btn.icon:SetAlpha(1.0)
+                SetColor(btn.countText, C.TEXT_PRIMARY)
+            end
+
+            local function SetAlertVisual(active, color, bgAlpha)
+                if not btn.alertFrame then
+                    return
+                end
+                if active then
+                    btn.alertFrame:SetBackdropColor(color[1], color[2], color[3], bgAlpha or 0.22)
+                    btn.alertFrame:SetBackdropBorderColor(color[1], color[2], color[3], 1)
+                    btn.alertFrame:Show()
+                    if btn.alertAnim and not btn.alertAnim:IsPlaying() then
+                        btn.alertAnim:Play()
+                    end
+                else
+                    if btn.alertAnim and btn.alertAnim:IsPlaying() then
+                        btn.alertAnim:Stop()
+                    end
+                    btn.alertFrame:Hide()
+                end
+            end
+
+            if buffSec and buffSec > 0 then
+                local low = (buffSec <= RAIDBAR_WARN_SECONDS)
+                local tStr = (buffSec >= 90000) and "" or FormatShortBuffTime(buffSec)
+                btn.timerText:SetText(tStr)
+                if btn.timerBg then
+                    if tStr ~= "" then
+                        btn.timerBg:Show()
+                    else
+                        btn.timerBg:Hide()
+                    end
+                end
+                SetColor(btn.timerText, low and C.AMBER or C.TOXIC)
+                SetBorderColor(btn, low and C.AMBER or C.VENOM)
+                SetAlertVisual(low, C.AMBER, 0.16)
+            else
+                if count == 0 then
+                    btn.timerText:SetText("")
+                    if btn.timerBg then
+                        btn.timerBg:Hide()
+                    end
+                    SetBorderColor(btn, C.RED)
+                    SetAlertVisual(false)
+                elseif RAIDBAR_BUFF_CATS[btn.categoryKey] then
+                    -- Missing pre-pull raid buff: unmistakable pulsing red 2px frame + tint + OFF badge!
+                    btn.icon:SetAlpha(0.72)
+                    btn.timerText:SetText("OFF")
+                    if btn.timerBg then
+                        btn.timerBg:Show()
+                    end
+                    SetColor(btn.timerText, C.RED)
+                    SetBorderColor(btn, C.RED)
+                    SetAlertVisual(true, C.RED, 0.24)
+                else
+                    btn.timerText:SetText("")
+                    if btn.timerBg then
+                        btn.timerBg:Hide()
+                    end
+                    SetBorderColor(btn, C.BORDER)
+                    SetAlertVisual(false)
+                end
+            end
+        end
+    end
+end
+
+function UI:UpdateRaidBarLayout()
+    if not self.raidBar then
+        return
+    end
+    if InCombatLockdown() then
+        self.pendingRaidBarUpdate = true
+        self:UpdateRaidBarVisuals()
+        self:UpdateRaidBarCooldowns()
+        return
+    end
+
+    self.pendingRaidBarUpdate = false
+
+    local bar = self.raidBar
+    if PC.db and PC.db.raidBarShown == false then
+        bar:Hide()
+        return
+    end
+
+    -- Gather enabled Raid consumables & explosives (exclude stones already on MH/OH mini-bar)
+    -- Respect per-character custom icon order saved in PoisonCraftCharDB.raidBarOrder
+    local enabledByID = {}
+    if PC.Raid and PC.Data and PC.Data.RaidConsumList then
+        for _, item in ipairs(PC.Data.RaidConsumList) do
+            if item.categoryKey ~= "stones" then
+                local enabled = PC.Raid:GetItemConfig(item.itemID)
+                if enabled then
+                    enabledByID[item.itemID] = item
+                end
+            end
+        end
+    end
+
+    local items = {}
+    local added = {}
+    local savedOrder = PC.charDB and PC.charDB.raidBarOrder
+    if type(savedOrder) == "table" then
+        for _, id in ipairs(savedOrder) do
+            if enabledByID[id] and not added[id] then
+                added[id] = true
+                table.insert(items, enabledByID[id])
+            end
+        end
+    end
+    if PC.Data and PC.Data.RaidConsumList then
+        for _, item in ipairs(PC.Data.RaidConsumList) do
+            if enabledByID[item.itemID] and not added[item.itemID] then
+                added[item.itemID] = true
+                table.insert(items, item)
+            end
+        end
+    end
+    self.raidBarVisibleItems = items
+
+    for _, btn in ipairs(self.raidBarButtons) do
+        btn:Hide()
+    end
+
+    if #items == 0 then
+        local raidTabVisible = self.stockDrawer and self.stockDrawer:IsShown() and self.activeTab == "raid"
+        if not raidTabVisible then
+            bar:Hide()
+            return
+        end
+        bar:SetSize(166, 30)
+        bar.accent:ClearAllPoints()
+        bar.accent:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
+        bar.accent:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 1, 1)
+        bar.accent:SetWidth(2)
+        bar.handle:ClearAllPoints()
+        bar.handle:SetSize(16, 22)
+        bar.handle:SetPoint("LEFT", bar, "LEFT", 5, 0)
+        bar.emptyBtn.label:SetText(PC:L("RAIDBAR_EMPTY_BTN"))
+        bar.emptyBtn:Show()
+        bar:Show()
+        return
+    end
+
+    bar.emptyBtn:Hide()
+
+    local perRow = PC:GetRaidBarPerRow()
+    local isVertical = (perRow == 1)
+    local cols = math.min(#items, perRow)
+    local rows = math.ceil(#items / perRow)
+
+    local startX, startY, barW, barH
+    if isVertical then
+        barW = (RAIDBAR_PAD * 2) + RAIDBAR_BTN_SIZE
+        barH = 25 + (rows * RAIDBAR_BTN_SIZE) + ((rows - 1) * RAIDBAR_GAP) + RAIDBAR_PAD
+        startX = RAIDBAR_PAD
+        startY = -25
+
+        bar.accent:ClearAllPoints()
+        bar.accent:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
+        bar.accent:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -1, -1)
+        bar.accent:SetHeight(2)
+
+        bar.handle:ClearAllPoints()
+        bar.handle:SetSize(barW - 10, 16)
+        bar.handle:SetPoint("TOP", bar, "TOP", 0, -5)
+    else
+        barW = 25 + (cols * RAIDBAR_BTN_SIZE) + ((cols - 1) * RAIDBAR_GAP) + RAIDBAR_PAD
+        barH = (RAIDBAR_PAD * 2) + (rows * RAIDBAR_BTN_SIZE) + ((rows - 1) * RAIDBAR_GAP)
+        startX = 25
+        startY = -RAIDBAR_PAD
+
+        bar.accent:ClearAllPoints()
+        bar.accent:SetPoint("TOPLEFT", bar, "TOPLEFT", 1, -1)
+        bar.accent:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 1, 1)
+        bar.accent:SetWidth(2)
+
+        bar.handle:ClearAllPoints()
+        bar.handle:SetSize(16, barH - 8)
+        bar.handle:SetPoint("LEFT", bar, "LEFT", 5, 0)
+    end
+
+    bar:SetSize(barW, barH)
+
+    for idx, itemInfo in ipairs(items) do
+        local btn = self:GetOrCreateRaidBarButton(idx)
+        local r = math.floor((idx - 1) / perRow)
+        local c = (idx - 1) % perRow
+        local x = startX + (c * (RAIDBAR_BTN_SIZE + RAIDBAR_GAP))
+        local y = startY - (r * (RAIDBAR_BTN_SIZE + RAIDBAR_GAP))
+
+        btn:ClearAllPoints()
+        btn:SetPoint("TOPLEFT", bar, "TOPLEFT", x, y)
+        btn.itemID = itemInfo.itemID
+        btn.categoryKey = itemInfo.categoryKey
+        btn:SetAttribute("type", "macro")
+        btn:SetAttribute("useOnKeyDown", false)
+        btn:SetAttribute("macrotext", "/use item:" .. tostring(itemInfo.itemID))
+        btn.icon:SetTexture(PC.Data:GetItemIcon(itemInfo.itemID, 134400))
+        btn:Show()
+    end
+
+    bar:Show()
+    self:UpdateRaidBarVisuals()
+    self:UpdateRaidBarCooldowns()
+end
+
 function UI:ApplySavedPositions()
     if not InCombatLockdown() then
         if self.hud then
@@ -3048,6 +4202,12 @@ function UI:ApplySavedPositions()
             local pos = (PC.db and PC.db.hudPos) or PC.Defaults.DB.hudPos
             self.hud:ClearAllPoints()
             self.hud:SetPoint(pos.point or "CENTER", UIParent, pos.relativePoint or "CENTER", pos.x or 0, pos.y or -180)
+        end
+        if self.raidBar then
+            self.raidBar:SetScale(PC:GetRaidBarScale())
+            local rpos = (PC.db and PC.db.raidBarPos) or PC.Defaults.DB.raidBarPos
+            self.raidBar:ClearAllPoints()
+            self.raidBar:SetPoint(rpos.point or "CENTER", UIParent, rpos.relativePoint or "CENTER", rpos.x or 0, rpos.y or -235)
         end
         if self.stockDrawer then
             local cpos = (PC.db and PC.db.configPos) or PC.Defaults.DB.configPos
@@ -3106,10 +4266,17 @@ function UI:RefreshLocale()
     if self.UpdateRaidTab then
         self:UpdateRaidTab()
     end
+    if self.UpdateRaidBarControls then
+        self:UpdateRaidBarControls()
+    end
+    if self.UpdateRaidBarLayout and not InCombatLockdown() then
+        self:UpdateRaidBarLayout()
+    end
 end
 
 function UI:Init()
     self:CreateHUD()
+    self:CreateRaidBar()
     self:CreateStockDrawer()
     self:CreateMinimapButton()
     self:ApplySavedPositions()

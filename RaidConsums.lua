@@ -25,6 +25,7 @@ Raid.FLASK_IDS = {
 
 Raid.atAH = false
 Raid.ahVisitID = 0
+Raid.lastAutoScanVisitID = 0
 Raid.sessionPrices = {} -- [itemID] = fresh price table from current AH visit
 
 -- Price scanner state (strictly read-only, never auto-buys)
@@ -235,6 +236,9 @@ function Raid:SetItemEnabled(itemID, enabled)
         cfg.target = (info and info.defaultStep) or 5
     end
     self:NotifyUI()
+    if PC.UI and PC.UI.UpdateRaidBarLayout then
+        PC.UI:UpdateRaidBarLayout()
+    end
 end
 
 function Raid:ToggleItemEnabled(itemID)
@@ -247,6 +251,7 @@ function Raid:SetItemTarget(itemID, value)
     if not cfg then
         return
     end
+    local prevEnabled = cfg.enabled and true or false
     local prevTarget = cfg.target or 0
     local clamped = math.max(MIN_TARGET, math.min(MAX_TARGET, math.floor(value or 0)))
     cfg.target = clamped
@@ -256,6 +261,9 @@ function Raid:SetItemTarget(itemID, value)
         cfg.enabled = false
     end
     self:NotifyUI()
+    if prevEnabled ~= (cfg.enabled and true or false) and PC.UI and PC.UI.UpdateRaidBarLayout then
+        PC.UI:UpdateRaidBarLayout()
+    end
 end
 
 function Raid:AdjustItemTarget(itemID, delta)
@@ -479,6 +487,9 @@ function Raid:ApplyRecommendedFlask()
 
     PC:Print(PC:L("RAID_FLASK_MSG_APPLIED", rec.fullName, rec.reason))
     self:NotifyUI()
+    if PC.UI and PC.UI.UpdateRaidBarLayout then
+        PC.UI:UpdateRaidBarLayout()
+    end
 end
 
 -- =========================================================================
@@ -1387,7 +1398,14 @@ function Raid:PrepareCurrentPurchase(fromHardwareClick)
             local qtyToBuy = math.min(missingNow, avail)
             ps.buyQty = qtyToBuy
             ps.isPartial = (qtyToBuy < missingNow)
-            self:StartModernCommodityPriceLock(itemID, qtyToBuy, token)
+            -- Blizzard's C_AuctionHouse.StartCommoditiesPurchase requires a hardware user click:
+            -- when advancing automatically from a prior purchase, go straight to ready-to-lock (0s wait)
+            if fromHardwareClick then
+                self:StartModernCommodityPriceLock(itemID, qtyToBuy, token)
+            else
+                ps.step = "need_prepare"
+                self:NotifyUI()
+            end
             return
         end
 
@@ -1624,6 +1642,37 @@ function Raid:SearchItemInBlizzardAH(itemID)
     end
 end
 
+-- Launch a read-only live AH scan automatically once per AH visit when the Raid tab is visible
+-- (Never runs in the background when the addon is closed, and NEVER buys anything automatically!)
+function Raid:MaybeAutoScan(delay)
+    if not self:IsAHOpen() then
+        return
+    end
+    local visitID = self.ahVisitID or 0
+    local function RunIfReady()
+        if not self:IsAHOpen() or self.purchaseState.active or self.scanState.active then
+            return
+        end
+        if not (PC.UI and PC.UI.stockDrawer and PC.UI.stockDrawer:IsShown() and PC.UI.activeTab == "raid") then
+            return
+        end
+        local summary = self:CalculateSummary()
+        local needScan = (self.lastAutoScanVisitID ~= visitID)
+            or (summary.selectedCount > 0 and summary.unscannedMissingCount > 0)
+        if not needScan then
+            return
+        end
+        self.lastAutoScanVisitID = visitID
+        self:StartScan("needed", true)
+    end
+
+    if delay and delay > 0 then
+        C_Timer.After(delay, RunIfReady)
+    else
+        RunIfReady()
+    end
+end
+
 -- =========================================================================
 -- Event Registration
 -- =========================================================================
@@ -1640,15 +1689,8 @@ function Raid:Init()
             self:NotifyUI()
         end
 
-        -- Read-only live price scan when AH opens (NEVER buys anything automatically!)
-        local summary = self:CalculateSummary()
-        if summary.selectedCount > 0 then
-            C_Timer.After(0.45, function()
-                if self:IsAHOpen() and not self.purchaseState.active and not self.scanState.active then
-                    self:StartScan("needed", true)
-                end
-            end)
-        end
+        -- Only auto-scan if the Raid tab is actually visible (never scan in background when auto-open is off)
+        self:MaybeAutoScan(0.45)
     end)
 
     PC:RegisterEventHandler("AUCTION_HOUSE_CLOSED", function()
@@ -1720,10 +1762,14 @@ function Raid:Init()
                 self:NotifyUI()
             else
                 local qtyToBuy = math.min(ps.requestedQty, totalQty)
+                local est = self:EstimateItemCost(itemID, qtyToBuy)
                 ps.buyQty = qtyToBuy
                 ps.isPartial = (qtyToBuy < ps.requestedQty)
                 ps.isCommodity = true
-                self:StartModernCommodityPriceLock(itemID, qtyToBuy, ps.token)
+                ps.scanEstimatedTotal = (est.status == "ok" or est.status == "partial") and est.totalCopper or ps.scanEstimatedTotal
+                -- StartCommoditiesPurchase requires a hardware click, so prompt to lock immediately (0s wait)
+                ps.step = "need_prepare"
+                self:NotifyUI()
             end
         else
             self:NotifyUI()

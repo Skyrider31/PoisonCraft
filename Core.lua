@@ -33,10 +33,12 @@ PC.Colors = {
     HEX_RESET     = "|r",
 }
 
--- HUD scale bounds (50% to 200%, default 100%)
+-- HUD & Raid Bar scale bounds (50% to 200%, default 100%)
 PC.HUD_SCALE_MIN = 0.5
 PC.HUD_SCALE_MAX = 2.0
 PC.HUD_SCALE_STEP = 0.05
+PC.RAIDBAR_COLS_MIN = 1
+PC.RAIDBAR_COLS_MAX = 12
 
 -- Default SavedVariables
 PC.Defaults = {
@@ -53,6 +55,16 @@ PC.Defaults = {
         openAtAH = true,
         raidFilter = "all",
         raidPriceCache = {},
+        raidBarShown = true,
+        raidBarLocked = false,
+        raidBarScale = 1.0,
+        raidBarPerRow = 6,
+        raidBarPos = {
+            point = "CENTER",
+            relativePoint = "CENTER",
+            x = 0,
+            y = -235,
+        },
         lockpickEnabled = true,
         lockpickMod = "ALT", -- "ALT", "CTRL", "SHIFT", or "NONE"
         lockpickPos = {
@@ -95,6 +107,7 @@ PC.Defaults = {
         learnedRecipes = {},
         raidConsums = {},
         raidPendingMail = {},
+        raidBarOrder = {},
     },
 }
 
@@ -124,6 +137,8 @@ PC.GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 PC.GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 PC.GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 PC.GetItemIcon = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
+PC.GetItemSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+PC.GetItemCooldown = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
 PC.GetContainerNumSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
 PC.GetContainerItemLink = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
 
@@ -213,6 +228,18 @@ function PC:InitDB()
         PoisonCraftDB.hudScale = math.max(self.HUD_SCALE_MIN, math.min(self.HUD_SCALE_MAX, PoisonCraftDB.hudScale))
     end
 
+    if type(PoisonCraftDB.raidBarScale) ~= "number" or PoisonCraftDB.raidBarScale ~= PoisonCraftDB.raidBarScale then
+        PoisonCraftDB.raidBarScale = self.Defaults.DB.raidBarScale
+    else
+        PoisonCraftDB.raidBarScale = math.max(self.HUD_SCALE_MIN, math.min(self.HUD_SCALE_MAX, PoisonCraftDB.raidBarScale))
+    end
+
+    if type(PoisonCraftDB.raidBarPerRow) ~= "number" or PoisonCraftDB.raidBarPerRow ~= PoisonCraftDB.raidBarPerRow then
+        PoisonCraftDB.raidBarPerRow = self.Defaults.DB.raidBarPerRow
+    else
+        PoisonCraftDB.raidBarPerRow = math.max(self.RAIDBAR_COLS_MIN, math.min(self.RAIDBAR_COLS_MAX, math.floor(PoisonCraftDB.raidBarPerRow)))
+    end
+
     self.db = PoisonCraftDB
     self.charDB = PoisonCraftCharDB
 end
@@ -292,6 +319,22 @@ function PC:CycleLockpickMod()
     if self.UI and self.UI.UpdateStockDrawer then
         self.UI:UpdateStockDrawer()
     end
+end
+
+-- Toggle auto-open Raid tab at Auction House
+function PC:ToggleOpenAtAH(forceValue)
+    if not self.db then
+        return
+    end
+    if forceValue ~= nil then
+        self.db.openAtAH = forceValue and true or false
+    else
+        self.db.openAtAH = not (self.db.openAtAH ~= false)
+    end
+    if self.UI and self.UI.UpdateRaidTab then
+        self.UI:UpdateRaidTab()
+    end
+    self:Print(self:L(self.db.openAtAH and "MSG_OPEN_AT_AH_ON" or "MSG_OPEN_AT_AH_OFF"))
 end
 
 -- Toggle auto-buy at vendor
@@ -400,6 +443,111 @@ function PC:SetHUDScale(scale, silent)
     return true
 end
 
+-- Floating Raid Consumables & Explosives Bar helpers
+function PC:GetRaidBarScale()
+    local val = (self.db and type(self.db.raidBarScale) == "number") and self.db.raidBarScale or self.Defaults.DB.raidBarScale
+    return math.max(self.HUD_SCALE_MIN, math.min(self.HUD_SCALE_MAX, val))
+end
+
+function PC:SetRaidBarScale(scale, silent)
+    if not self.db then
+        return false
+    end
+    if InCombatLockdown() then
+        if not silent then
+            self:Print(self:L("MSG_IN_COMBAT"))
+        end
+        return false
+    end
+    if type(scale) ~= "number" or scale ~= scale then
+        return false
+    end
+
+    local clamped = math.max(self.HUD_SCALE_MIN, math.min(self.HUD_SCALE_MAX, scale))
+    local rounded = math.floor((clamped * 100) + 0.5) / 100
+    self.db.raidBarScale = rounded
+
+    if self.UI then
+        if self.UI.ApplyRaidBarScale then
+            self.UI:ApplyRaidBarScale(rounded, true)
+        end
+        if self.UI.UpdateRaidBarControls then
+            self.UI:UpdateRaidBarControls()
+        end
+    end
+
+    if not silent then
+        self:Print(self:L("MSG_RAIDBAR_SCALE", math.floor((rounded * 100) + 0.5)))
+    end
+    return true
+end
+
+function PC:GetRaidBarPerRow()
+    local val = (self.db and type(self.db.raidBarPerRow) == "number") and self.db.raidBarPerRow or self.Defaults.DB.raidBarPerRow
+    return math.max(self.RAIDBAR_COLS_MIN, math.min(self.RAIDBAR_COLS_MAX, math.floor(val)))
+end
+
+function PC:SetRaidBarPerRow(perRow)
+    if not self.db then
+        return false
+    end
+    if InCombatLockdown() then
+        self:Print(self:L("MSG_IN_COMBAT"))
+        return false
+    end
+    local clamped = math.max(self.RAIDBAR_COLS_MIN, math.min(self.RAIDBAR_COLS_MAX, math.floor(perRow or self.Defaults.DB.raidBarPerRow)))
+    self.db.raidBarPerRow = clamped
+
+    if self.UI then
+        if self.UI.UpdateRaidBarLayout then
+            self.UI:UpdateRaidBarLayout()
+        end
+        if self.UI.UpdateRaidBarControls then
+            self.UI:UpdateRaidBarControls()
+        end
+    end
+    return true
+end
+
+function PC:ToggleRaidBar(forceValue)
+    if not self.db then
+        return
+    end
+    if InCombatLockdown() then
+        self:Print(self:L("MSG_IN_COMBAT"))
+        return
+    end
+    if forceValue ~= nil then
+        self.db.raidBarShown = forceValue and true or false
+    else
+        self.db.raidBarShown = not (self.db.raidBarShown ~= false)
+    end
+    if self.UI then
+        if self.UI.UpdateRaidBarLayout then
+            self.UI:UpdateRaidBarLayout()
+        end
+        if self.UI.UpdateRaidBarControls then
+            self.UI:UpdateRaidBarControls()
+        end
+    end
+    self:Print(self:L(self.db.raidBarShown and "MSG_RAIDBAR_ON" or "MSG_RAIDBAR_OFF"))
+end
+
+function PC:ToggleRaidBarLock(forceValue)
+    if not self.db then
+        return
+    end
+    if forceValue ~= nil then
+        self.db.raidBarLocked = forceValue and true or false
+    else
+        self.db.raidBarLocked = not (self.db.raidBarLocked == true)
+    end
+    if self.UI and self.UI.UpdateRaidBarControls then
+        self.UI:UpdateRaidBarControls()
+    end
+    self:Print(self:L(self.db.raidBarLocked and "MSG_RAIDBAR_LOCK_ON" or "MSG_RAIDBAR_LOCK_OFF"))
+end
+
 -- Reset HUD, config panel, and minimap button positions
 function PC:ResetPositions()
     if not self.db then
@@ -424,16 +572,31 @@ function PC:ResetPositions()
         x = self.Defaults.DB.lockpickPos.x,
         y = self.Defaults.DB.lockpickPos.y,
     }
+    self.db.raidBarPos = {
+        point = self.Defaults.DB.raidBarPos.point,
+        relativePoint = self.Defaults.DB.raidBarPos.relativePoint,
+        x = self.Defaults.DB.raidBarPos.x,
+        y = self.Defaults.DB.raidBarPos.y,
+    }
     self.db.minimapAngle = self.Defaults.DB.minimapAngle
     self.db.hudScale = self.Defaults.DB.hudScale
+    self.db.raidBarScale = self.Defaults.DB.raidBarScale
+    self.db.raidBarPerRow = self.Defaults.DB.raidBarPerRow
+    self.db.raidBarLocked = false
     self.db.hudShown = true
     self.db.hudLocked = false
 
     if self.UI and self.UI.ApplySavedPositions then
         self.UI:ApplySavedPositions()
         self.UI:SetHUDShown(true)
+        if self.UI.UpdateRaidBarLayout then
+            self.UI:UpdateRaidBarLayout()
+        end
         if self.UI.UpdateStockDrawer then
             self.UI:UpdateStockDrawer()
+        end
+        if self.UI.UpdateRaidTab then
+            self.UI:UpdateRaidTab()
         end
     end
     if self.Lockpick and self.Lockpick.ApplySavedPosition then
@@ -456,6 +619,67 @@ local function HandleSlashCommand(input)
     elseif cmd == "raid" or cmd == "hv" or cmd == "ah" then
         if PC.UI and PC.UI.OpenRaidTab then
             PC.UI:OpenRaidTab()
+        end
+    elseif cmd == "raidbar" or cmd == "rb" then
+        local sub, subArg = string.match(arg or "", "^(%S+)%s*(.-)$")
+        sub = sub and string.lower(sub) or ""
+        if sub == "" then
+            PC:ToggleRaidBar()
+        elseif sub == "lock" then
+            PC:ToggleRaidBarLock()
+        elseif sub == "scale" then
+            local lowerSub = string.lower(subArg or "")
+            if lowerSub == "" then
+                PC:Print(PC:L("MSG_RAIDBAR_SCALE", math.floor((PC:GetRaidBarScale() * 100) + 0.5)))
+            elseif lowerSub == "reset" or lowerSub == "default" then
+                PC:SetRaidBarScale(PC.Defaults.DB.raidBarScale)
+            else
+                local cleaned = string.gsub(lowerSub, "%%", "")
+                cleaned = string.gsub(cleaned, ",", ".")
+                local num = tonumber(cleaned)
+                if not num or num <= 0 then
+                    PC:Print(PC:L("ERR_INVALID_SCALE"))
+                else
+                    if num > PC.HUD_SCALE_MAX then
+                        num = num / 100
+                    end
+                    PC:SetRaidBarScale(num)
+                end
+            end
+        elseif sub == "cols" or sub == "col" then
+            local num = tonumber(subArg or "")
+            if num then
+                PC:SetRaidBarPerRow(num)
+            end
+        elseif sub == "reset" then
+            if PC.charDB then
+                PC.charDB.raidBarOrder = {}
+            end
+            if PC.db then
+                PC.db.raidBarPos = {
+                    point = PC.Defaults.DB.raidBarPos.point,
+                    relativePoint = PC.Defaults.DB.raidBarPos.relativePoint,
+                    x = PC.Defaults.DB.raidBarPos.x,
+                    y = PC.Defaults.DB.raidBarPos.y,
+                }
+                PC.db.raidBarScale = PC.Defaults.DB.raidBarScale
+                PC.db.raidBarPerRow = PC.Defaults.DB.raidBarPerRow
+                PC.db.raidBarLocked = false
+            end
+            if PC.UI then
+                if PC.UI.ApplySavedPositions then
+                    PC.UI:ApplySavedPositions()
+                end
+                if PC.UI.UpdateRaidBarLayout then
+                    PC.UI:UpdateRaidBarLayout()
+                end
+                if PC.UI.UpdateRaidBarControls then
+                    PC.UI:UpdateRaidBarControls()
+                end
+            end
+            PC:Print(PC:L("MSG_RAIDBAR_RESET"))
+        else
+            PC:ToggleRaidBar()
         end
     elseif cmd == "lockpick" or cmd == "lp" then
         PC:ToggleLockpick()
@@ -486,6 +710,8 @@ local function HandleSlashCommand(input)
         end
     elseif cmd == "autobuy" then
         PC:ToggleAutoBuy()
+    elseif cmd == "autoah" then
+        PC:ToggleOpenAtAH()
     elseif cmd == "lang" then
         PC:SetLanguage(arg)
     elseif cmd == "reset" then
@@ -494,6 +720,7 @@ local function HandleSlashCommand(input)
         PC:Print(PC:L("HELP_HEADER"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_STOCK"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc raid" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_RAID"))
+        DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc raidbar" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_RAIDBAR"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc lockpick" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_LOCKPICK"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc bar" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_TOGGLE"))
         DEFAULT_CHAT_FRAME:AddMessage("  " .. PC.Colors.HEX_TOXIC .. "/pc lock" .. PC.Colors.HEX_RESET .. " - " .. PC:L("HELP_LOCK"))

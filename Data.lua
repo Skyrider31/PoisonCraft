@@ -322,8 +322,7 @@ Data.RaidConsumCategories = {
         stackable = false,
         defaultStep = 5,
         items = {
-            { itemID = 12451 }, -- Juju Power
-            { itemID = 9206 },  -- Elixir of Greater Strength
+            { itemID = 9206 }, -- Elixir of Greater Strength
         },
     },
     {
@@ -331,18 +330,8 @@ Data.RaidConsumCategories = {
         stackable = false,
         defaultStep = 5,
         items = {
-            { itemID = 12460 },  -- Juju Might
             { itemID = 12820 },  -- Winterfall Firewater
             { itemID = 246948 }, -- Distilled Firewater
-        },
-    },
-    {
-        key = "blasted",
-        stackable = false,
-        defaultStep = 1,
-        items = {
-            { itemID = 8412 }, -- Ground Scorpok Assay
-            { itemID = 8410 }, -- R.O.I.D.S.
         },
     },
     {
@@ -393,6 +382,7 @@ Data.RaidConsumCategories = {
         items = {
             { itemID = 250955, tagKey = "RAID_TAG_BEASTS" }, -- Potion of Beast Slaying
             { itemID = 9224,   tagKey = "RAID_TAG_DEMONS" }, -- Potion of Demon Slaying
+            { itemID = 13457 },                              -- Greater Fire Protection Potion
             { itemID = 13458 },                              -- Greater Nature Protection Potion
             { itemID = 13459 },                              -- Greater Shadow Protection Potion
             { itemID = 5634 },                               -- Free Action Potion
@@ -423,6 +413,17 @@ Data.RaidConsumCategories = {
         defaultStep = 5,
         items = {
             { itemID = 7676 }, -- Thistle Tea
+        },
+    },
+    {
+        key = "stones",
+        stackable = true,
+        defaultStep = 5,
+        items = {
+            { itemID = 18262, tagKey = "RAID_TAG_SHARP" },  -- Elemental Sharpening Stone (+2% crit)
+            { itemID = 12404, tagKey = "RAID_TAG_SHARP" },  -- Dense Sharpening Stone (+8 dmg)
+            { itemID = 23122, tagKey = "RAID_TAG_UNDEAD" }, -- Consecrated Sharpening Stone (+100 AP vs Undead)
+            { itemID = 12643, tagKey = "RAID_TAG_BLUNT" },  -- Dense Weightstone (+8 dmg)
         },
     },
 }
